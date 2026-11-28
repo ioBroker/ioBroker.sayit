@@ -129,5 +129,14 @@
     "Folder ID": "文件夹 ID",
     "Test": "测试",
     "Announce duration": "公告时长",
-    "announce_help": "文本之前的声音，例如锣声。▶ 在浏览器中播放所选文件"
+    "announce_help": "文本之前的声音，例如锣声。▶ 在浏览器中播放所选文件",
+    "Outputs": "输出",
+    "Name": "名称",
+    "Active": "启用",
+    "Plays the texts for all": "播放发给所有输出的文本",
+    "playAll_help": "关闭：只播放其状态 outputs.<name>.text 的文本",
+    "output_name_help": "状态 outputs.<name>.text 只在此输出上播放",
+    "Volume": "音量",
+    "output_volume_help": "单位 %。留空：使用文本或 tts.volume 的音量",
+    "outputs_info": "文本以相同的声音同时在所有启用的输出上播放。某个输出的状态 outputs.<name>.text 只在该输出上播放文本。"
 }

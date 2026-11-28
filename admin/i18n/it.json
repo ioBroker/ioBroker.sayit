@@ -129,5 +129,14 @@
     "Folder ID": "ID cartella",
     "Test": "Test",
     "Announce duration": "Durata dell'annuncio",
-    "announce_help": "Suono prima del testo, ad es. un gong. ▶ riproduce il file selezionato nel browser"
+    "announce_help": "Suono prima del testo, ad es. un gong. ▶ riproduce il file selezionato nel browser",
+    "Outputs": "Uscite",
+    "Name": "Nome",
+    "Active": "Attivo",
+    "Plays the texts for all": "Riproduce i testi per tutte",
+    "playAll_help": "Spento: solo i testi del proprio stato outputs.<name>.text",
+    "output_name_help": "Lo stato outputs.<name>.text riproduce solo su questa uscita",
+    "Volume": "Volume",
+    "output_volume_help": "in %. Vuoto: il volume del testo o di tts.volume",
+    "outputs_info": "Un testo viene riprodotto contemporaneamente su tutte le uscite attive, con la stessa voce. Lo stato outputs.<name>.text di un’uscita riproduce un testo solo lì."
 }

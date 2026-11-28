@@ -14,7 +14,22 @@
 SayIt Adapter can convert text to speech and play it on some device.
 
 ## Configuration
-Actually, the following outputs are supported:
+### Outputs
+One instance can play a text on several outputs at the same time, e.g. on a Fully Kiosk tablet, in the browsers and on Bluetooth speakers.
+The outputs are configured in the tab `Outputs`: every output has its own type, device, volume and announcement sound.
+The voice (engine), the cache and the web server are the same for all outputs.
+
+- **Active**: an output that is switched off plays nothing.
+- **Plays the texts for all**: the texts of `tts.text`, `say`, `speak` and `playSound` are played on all outputs with this option at the same time. Without it, the output plays only its own texts (e.g. a phone call with Asterisk, which should not ring for every text).
+- **Volume**: the volume of the output in %. If it is empty, the volume of the text (e.g. `de;80;Hallo`) or of the state `tts.volume` is used. A volume given with the text or the message wins over the volume of the output.
+- **Name**: every active output gets the state `sayit.N.outputs.<name>.text`, which plays a text only on this output (with the same prefixes as `tts.text`). The name may contain spaces and umlauts; spaces and dots become `_` in the ID. If the name changes, the state gets the new name and the old one is deleted.
+
+The next text starts when the slowest output is done with the current one. An output that fails (e.g. a tablet that is off) does not stop the others; the error is logged.
+
+The single output of the versions up to 5.9.0 becomes the first output on the first start (the instance restarts once).
+The old settings stay in the configuration, so an older version still works after a downgrade, but with the settings of the moment of the update.
+
+The following output types are supported:
 
 - *Browser* - browser will play the text within opened `iobroker.vis` page. It is supported almost by every desktop browser and by few mobile Browsers.
   With "Vis instances" set to *Aura dashboards*, the text is played in the open [Aura](https://github.com/hdering/ioBroker.aura) dashboards instead. "Browser instance" then takes a comma-separated list of Aura client IDs, or `FFFFFFFF` for every dashboard.
@@ -117,7 +132,7 @@ The text will be only generated and not played, so the test works even if no pla
 The dialog shows the size and the duration of the generated file and tries to open it in a new browser tab,
 so you can listen to it. For that the browser must allow pop-ups for the ioBroker admin.
 
-To test the generation **and** the playback together, use the button `Test` on the tab `Player`.
+To test the generation **and** the playback together, use the button `Test` of an output on the tab `Outputs`.
 
 ### Cloud and Amazon Web Services Polly text formatting
 You can format your text with [Speech Synthesis Markup Language](http://docs.aws.amazon.com/polly/latest/dg/ssml.html).
@@ -148,7 +163,8 @@ sayIt will make `myCustomPlayer --option "/opt/iobroker/node_modules/iobroker.sa
 ## Usage
 SayIt adapter cannot be used alone. It must be controlled from javascript adapter or from "vis" with specific widget.
 After creation of adapter instance, you can find the following objects:
-- `sayit.N.tts.text`: Phrase to be spoken.
+- `sayit.N.tts.text`: Phrase to be spoken on all outputs, which play the texts for all.
+- `sayit.N.outputs.<name>.text`: Phrase to be spoken only on this output (one state for every active output).
 - `sayit.N.tts.volume`: volume which will be used by playing of the phrase.
 - `sayit.N.tts.playing`: true if a text is now playing and false if not. Supported only for "windows" and "system" play mode.
 - `sayit.N.tts.cachetext`: Phrase to be cached, and then it can be used without an internet.
@@ -173,12 +189,16 @@ With `sendTo` you can send more different parameters, like `sonosDevice` or `bro
 ```javascript
 sendTo('sayit.0', 'say', {
     text: 'Hello',
-    sonosDevice: 'Wohnzimmer', // optional, if not defined, the device from configuration will be used
-    engine: 'Google-de', // optional, if not defined, the device from configuration will be used
-    type: 'sonos', // optional, if not defined, the device from configuration will be used
-    volume: 20, // optional, if not defined, the device from configuration will be used
+    sonosDevice: 'sonos.0.root.192_168_1_55', // optional: plays only on the Sonos output, on this device
+    engine: 'Google-de', // optional, if not defined, the engine from configuration will be used
+    volume: 20, // optional, if not defined, the volume of each output will be used
 });
 ```
+
+A device option (`sonosDevice`, `fullyDevice`, `browserInstance`, ...) plays the text only on the output of that type
+(the first one), with this device instead of its own. Without such an option, the text is played on all outputs that
+play the texts for all. With a callback, the option `type` plays the text on an output of this type with the options
+of the message only (like the button `Test` of an output).
 
 ### Messages for scripts and AI agents
 `sendTo('sayit.0', 'help', {})` answers `{ help, commands }`: a description of all messages (e.g. `say` with all its
@@ -369,6 +389,13 @@ to mp3. The models that deliver neither mp3 nor WAV are not offered. Enable the 
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
+### **WORK IN PROGRESS**
+- (@GermanBluefox) One instance plays a text on several outputs at the same time (e.g. Fully Kiosk tablet, browsers and Bluetooth speakers): the tab "Outputs" lists them, each with its own type, device, volume and announcement; only the voice and the cache are the same for all. The single output of the older versions becomes the first output
+- (@GermanBluefox) Every active output has the state `outputs.<name>.text`, which plays a text only on this output; an output can be excluded from the texts for all
+- (@GermanBluefox) `speak` and `playSound` find the device or the room among the devices of all outputs and answer with the outputs that played
+- (@GermanBluefox) Fixed: on Windows the outputs "System" and "Windows default" did not find cmdmp3, SayStatic and nircmd
+- (@GermanBluefox) The checkbox "Active" is shown in the header of every output (with admin, which supports `titleCheckbox`); the help of "Announce" is translated
+
 ### 5.9.0 (2026-11-28)
 - (@GermanBluefox) The test buttons of the settings report why nothing was played (e.g. no device selected) instead of "Ok"
 - (@GermanBluefox) Bluetooth speakers: sayit waits for the answer of bluetooth-player, so the test button tells why the text was not heard (e.g. "Bluetooth not connected"), and the next text starts right after the announcement

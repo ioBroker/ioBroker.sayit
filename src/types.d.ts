@@ -336,7 +336,65 @@ export interface SayItAdapterConfig {
     coquiVocoder: string;
     /** Fixed volume in percent. If empty, the value of the state "tts.volume" will be used */
     volume: number | string;
+    /**
+     * The outputs of the instance. A text is played on all of them (in parallel), the voice is the same for all.
+     * The single output of the versions before is converted into the first entry (the old attributes stay as they are).
+     */
+    outputs: SayItOutput[];
+    /** True if the single output of the older versions was already converted into "outputs" */
+    outputsConverted: boolean;
 }
+
+/** Attributes of the configuration, which belong to one output and not to the voice */
+export type OutputField =
+    | 'type'
+    | 'systemCommand'
+    | 'systemPlayer'
+    | 'sonosDevice'
+    | 'heosDevice'
+    | 'squeezeboxDevice'
+    | 'wiimDevice'
+    | 'assistantDevice'
+    | 'bluetoothPlayerDevice'
+    | 'alexaDevice'
+    | 'alexaCommand'
+    | 'boseInstance'
+    | 'boseAppKey'
+    | 'kodiInstance'
+    | 'asteriskInstance'
+    | 'asteriskTelnr'
+    | 'asteriskCallerId'
+    | 'asteriskRepeat'
+    | 'fullyDevice'
+    | 'mpdInstance'
+    | 'googleHomeServer'
+    | 'chromecastDevice'
+    | 'mp24Server'
+    | 'ftpPort'
+    | 'ftpUser'
+    | 'ftpPassword'
+    | 'browserInstance'
+    | 'browserVis'
+    | 'browserAuraInstance'
+    | 'announce'
+    | 'annoTimeout'
+    | 'annoDuration'
+    | 'annoVolume'
+    | 'volume';
+
+/** One output of the instance, like a Fully Kiosk tablet or the browsers. Configured in the tab "Outputs" */
+export type SayItOutput = Partial<Omit<Pick<SayItAdapterConfig, OutputField>, 'type'>> & {
+    /** Type of the output device */
+    type: SayItAdapterConfig['type'];
+    /** Name for the user. The states "outputs.<name>.text" are named after it */
+    name: string;
+    /** False if the output is switched off: it plays nothing and has no states */
+    enabled?: boolean;
+    /** False if the output plays only its own texts (state "outputs.<name>.text"), not the texts for all outputs */
+    playAll?: boolean;
+    /** Not saved: the ID of the states of the output, like "kitchen" (from the name, unique in the instance) */
+    id?: string;
+};
 
 export type TestOptions = {
     type: SayItAdapterConfig['type'];
@@ -411,9 +469,12 @@ export type TestOptions = {
      * In this case the cached files may be used, because it is not a test of the voice settings.
      */
     useCache?: boolean;
-    /** Called when the task is done, with the reason if it was not played */
-    callback?: (error?: string) => void;
+    /** Called when the task is done, with the reason if it was played nowhere, and the names of the outputs that played it */
+    callback?: (error?: string, played?: string[]) => void;
 };
+
+/** Result of one upload of the file to play into the ioBroker file storage */
+export type UploadResult = { fileInDB: string; fileOnDisk: string | null };
 
 export type SayItProps = {
     text: string;
@@ -423,6 +484,19 @@ export type SayItProps = {
     language: EngineType;
     volume?: number;
     testOptions?: TestOptions;
+    /** The outputs that play the text. The rest of a long text, which is queued again, goes to the same outputs */
+    targets?: SayItOutput[];
 };
 
-export type SayItDeviceProps = SayItProps & { duration: number };
+export type SayItDeviceProps = SayItProps & {
+    duration: number;
+    /** The output that plays the file */
+    output: SayItOutput;
+    /** Why the output did not play, set by Speech2Device */
+    failure?: string;
+    /**
+     * Uploads of the same text, shared by all outputs that play it at the same time: the file is uploaded once,
+     * so one output cannot rewrite the file while another device downloads it
+     */
+    uploads?: Map<string, Promise<UploadResult>>;
+};

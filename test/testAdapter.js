@@ -39,6 +39,8 @@ describe(`Test ${adapterShortName} adapter`, function () {
             config.common.loglevel = 'debug';
 
             config.native.announce = 'gong.mp3';
+            // Like an instance of an older version (5.x), which has one output and is converted from version 1 already
+            config.native.convertedV1toV2 = true;
 
             await setup.setAdapterConfig(config.common, config.native);
 
@@ -77,6 +79,53 @@ describe(`Test ${adapterShortName} adapter`, function () {
         });
     });
     /**/
+
+    it(`Test ${adapterShortName} adapter: the single output becomes the first output`, function (done) {
+        this.timeout(60000);
+        const check = counter =>
+            objects.getObject(`system.adapter.${adapterShortName}.0`, (err, obj) => {
+                if (obj?.native?.outputsConverted && obj.native.outputs?.length) {
+                    assert.strictEqual(obj.native.outputs.length, 1);
+                    assert.strictEqual(obj.native.outputs[0].type, 'system');
+                    assert.strictEqual(obj.native.outputs[0].announce, 'gong.mp3');
+                    assert.strictEqual(obj.native.outputs[0].enabled, true);
+                    // The old attributes stay for a downgrade
+                    assert.strictEqual(obj.native.type, 'system');
+                    done();
+                } else if (counter > 50) {
+                    done(new Error('The output was not converted'));
+                } else {
+                    setTimeout(() => check(counter + 1), 1000);
+                }
+            });
+        check(0);
+    });
+
+    it(`Test ${adapterShortName} adapter: every active output has its state`, function (done) {
+        this.timeout(90000);
+        const check = counter =>
+            objects.getObject(`${adapterShortName}.0.outputs.system.text`, (err, obj) => {
+                if (obj) {
+                    assert.strictEqual(obj.type, 'state');
+                    assert.strictEqual(obj.common.write, true);
+                    done();
+                } else if (counter > 50) {
+                    done(new Error(`${adapterShortName}.0.outputs.system.text was not created`));
+                } else {
+                    setTimeout(() => check(counter + 1), 1000);
+                }
+            });
+        // js-controller restarts the instance after the conversion of the settings, the test does it itself
+        setup.stopAdapter(() =>
+            // Otherwise, the new process finds the old one still alive and terminates
+            states.setState(`system.adapter.${adapterShortName}.0.alive`, { val: false, ack: true }, () =>
+                setTimeout(() => {
+                    setup.startAdapter(objects, states);
+                    check(0);
+                }, 1000),
+            ),
+        );
+    });
 
     /*
     PUT YOUR OWN TESTS HERE USING

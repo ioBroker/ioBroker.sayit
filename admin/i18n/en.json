@@ -143,5 +143,14 @@
     "asterisk_callerid_help": "Number shown to the callee. Empty - anonymous call",
     "asterisk_repeat_help": "Empty - default of the asterisk adapter (5 times)",
     "info_asterisk": "Every text is a separate phone call, so the announcement sound is not played. sayit and the asterisk adapter must run on the same host, because the asterisk adapter reads the generated mp3 file from the disk.",
-    "announce_help": "Sound before the text, e.g. a gong. ▶ plays the selected file in the browser"
+    "announce_help": "Sound before the text, e.g. a gong. ▶ plays the selected file in the browser",
+    "Outputs": "Outputs",
+    "Name": "Name",
+    "Active": "Active",
+    "Plays the texts for all": "Plays the texts for all",
+    "playAll_help": "Off: only the texts of its state outputs.<name>.text",
+    "output_name_help": "The state outputs.<name>.text plays only on this output",
+    "Volume": "Volume",
+    "output_volume_help": "in %. Empty: the volume of the text or of tts.volume",
+    "outputs_info": "A text is played on all active outputs at the same time, with the same voice. The state outputs.<name>.text of an output plays a text only there."
 }

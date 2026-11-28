@@ -8,6 +8,7 @@ const node_os_1 = require("node:os");
 const node_path_1 = require("node:path");
 const node_child_process_1 = require("node:child_process");
 const node_fs_1 = require("node:fs");
+const node_async_hooks_1 = require("node:async_hooks");
 const jsftp_1 = __importDefault(require("jsftp"));
 const axios_1 = __importDefault(require("axios"));
 // @ts-expect-error no types
@@ -24,14 +25,35 @@ class Speech2Device {
     auraExist = null;
     /** ID of the Aura state that was not found and already reported, to log the error only once */
     auraMissing = null;
+    /** Settings of the instance. Only the web server is read here, the outputs have their own settings */
     config;
-    /** Why the last call of playFile did not play, e.g. "No ... defined". Empty if it played */
-    lastFailure = '';
+    /**
+     * Volume of the host set by the output "system" or "windows". As before, the host is taken to be at the initial
+     * volume (70), so the start does not change the volume of the host unless "tts.volume" is another one.
+     */
+    #hostVolume;
+    /**
+     * The task of the output that is playing now. Several outputs play at the same time, so the reason why one of
+     * them did not play must be kept with its own task.
+     */
+    #playing = new node_async_hooks_1.AsyncLocalStorage();
     constructor(adapter, options) {
         this.adapter = adapter;
         this.options = options;
         this.MP3FILE = options.MP3FILE;
         this.config = adapter.config;
+        this.#hostVolume = options.sayLastVolume;
+    }
+    /**
+     * Keep the reason why the output does not play for the caller of playFile
+     *
+     * @param text the reason
+     */
+    #setFailure(text) {
+        const props = this.#playing.getStore();
+        if (props) {
+            props.failure = text;
+        }
     }
     /**
      * Log why the output does not play and keep the reason for the caller of playFile
@@ -42,7 +64,7 @@ class Speech2Device {
      */
     #fail(text, level = 'warn') {
         this.adapter.log[level](text);
-        this.lastFailure = text;
+        this.#setFailure(text);
         return false;
     }
     /**
@@ -155,11 +177,34 @@ class Speech2Device {
      * Sound files (like the announcement gong) are stored in the "tts.sound.<ext>" file instead,
      * so the following text cannot overwrite the sound before the device has downloaded it.
      *
+     * All outputs that play the same text at the same time share one upload (props.uploads), so the file is written
+     * once and cannot be rewritten while a device downloads it.
+     *
      * @param props Text and options of the task
      * @param saveToDisk If true, the file will be stored on the disk too (required for FTP and system player)
      * @returns Link to the file in the ioBroker file storage and the name of the file on the disk
      */
-    async #uploadToStates(props, saveToDisk) {
+    #uploadToStates(props, saveToDisk) {
+        const key = `${_a.isPlayFile(props.text) ? 'sound' : 'speech'}|${saveToDisk ? 1 : 0}|${this.#speechSource(props)}`;
+        const known = props.uploads?.get(key);
+        if (known) {
+            return known;
+        }
+        // Different sounds at the same time (like the gongs of two outputs) need files of their own
+        const sounds = props.uploads ? [...props.uploads.keys()].filter(k => k.startsWith('sound|')).length : 0;
+        const upload = this.#upload(props, saveToDisk, sounds);
+        props.uploads?.set(key, upload);
+        return upload;
+    }
+    /**
+     * Upload the file to play, see #uploadToStates
+     *
+     * @param props Text and options of the task
+     * @param saveToDisk If true, the file will be stored on the disk too
+     * @param soundIndex Number of the other sounds uploaded for the same task: "tts.sound.<n>.<ext>" from the second
+     * @returns Link to the file in the ioBroker file storage and the name of the file on the disk
+     */
+    async #upload(props, saveToDisk, soundIndex) {
         const text = this.#speechSource(props);
         let fileData;
         let fileName;
@@ -192,7 +237,7 @@ class Speech2Device {
         }
         // "props.text" is the name of the sound file, if a sound file must be played and not a generated text
         const file = _a.isPlayFile(props.text)
-            ? `tts.sound${(0, node_path_1.extname)(fileName).toLowerCase()}`
+            ? `tts.sound${soundIndex ? `.${soundIndex}` : ''}${(0, node_path_1.extname)(fileName).toLowerCase()}`
             : `tts.${this.options.outFileExt}`;
         await this.adapter.writeFileAsync(this.adapter.namespace, file, fileData);
         return {
@@ -232,8 +277,8 @@ class Speech2Device {
      */
     async #sayItBrowser(props) {
         const result = await this.#uploadToStates(props);
-        const browserInstance = props.testOptions?.browserInstance || this.config.browserInstance;
-        const browserVis = props.testOptions?.browserVis === undefined ? this.config.browserVis : props.testOptions.browserVis;
+        const browserInstance = props.testOptions?.browserInstance || props.output.browserInstance;
+        const browserVis = props.testOptions?.browserVis === undefined ? props.output.browserVis : props.testOptions.browserVis;
         if (browserVis === 'aura') {
             return this.#sayItAura(props, result.fileInDB, browserInstance);
         }
@@ -290,7 +335,7 @@ class Speech2Device {
      * @returns True if the Aura instance was found
      */
     async #sayItAura(props, fileInDB, browserInstance) {
-        const auraInstance = props.testOptions?.browserAuraInstance || this.config.browserAuraInstance || 'aura.0';
+        const auraInstance = props.testOptions?.browserAuraInstance || props.output.browserAuraInstance || 'aura.0';
         const id = `${auraInstance}.speech.say`;
         try {
             if (this.auraExist !== id) {
@@ -301,7 +346,7 @@ class Speech2Device {
                         this.auraMissing = id;
                         return this.#fail(`Cannot play in Aura, because ${id} was not found`, 'error');
                     }
-                    this.lastFailure = `Cannot play in Aura, because ${id} was not found`;
+                    this.#setFailure(`Cannot play in Aura, because ${id} was not found`);
                     return false;
                 }
                 this.auraExist = id;
@@ -358,7 +403,7 @@ class Speech2Device {
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
         const fileName = `${props.volume ? `${props.volume};` : ''}${webLink}${result.fileInDB}`;
-        const sonosDevice = props.testOptions?.sonosDevice || this.config.sonosDevice;
+        const sonosDevice = props.testOptions?.sonosDevice || props.output.sonosDevice;
         if (sonosDevice && webLink) {
             this.adapter.log.info(`Set "${sonosDevice}.tts: ${fileName}`);
             await this.adapter.setForeignStateAsync(`${sonosDevice}.tts`, fileName);
@@ -385,7 +430,7 @@ class Speech2Device {
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
         const fileName = `${props.volume ? `${props.volume};` : ''}${webLink}${result.fileInDB}`;
-        const heosDevice = props.testOptions?.heosDevice || this.config.heosDevice;
+        const heosDevice = props.testOptions?.heosDevice || props.output.heosDevice;
         if (heosDevice && webLink) {
             this.adapter.log.info(`Set "${heosDevice}.tts: ${fileName}`);
             await this.adapter.setForeignStateAsync(`${heosDevice}.tts`, fileName);
@@ -407,7 +452,7 @@ class Speech2Device {
      * @returns True if the file was sent to the squeezeboxrpc adapter
      */
     async #sayItSqueezebox(props) {
-        const squeezeboxDevice = props.testOptions?.squeezeboxDevice || this.config.squeezeboxDevice;
+        const squeezeboxDevice = props.testOptions?.squeezeboxDevice || props.output.squeezeboxDevice;
         if (!squeezeboxDevice) {
             return this.#fail('No squeezebox player defined');
         }
@@ -439,7 +484,7 @@ class Speech2Device {
      * @returns True if the file was sent to the wiim adapter
      */
     async #sayItWiim(props) {
-        const wiimDevice = props.testOptions?.wiimDevice || this.config.wiimDevice;
+        const wiimDevice = props.testOptions?.wiimDevice || props.output.wiimDevice;
         if (!wiimDevice) {
             return this.#fail('No WiiM streamer defined');
         }
@@ -474,7 +519,7 @@ class Speech2Device {
      * @returns True if the file was sent to the assistant adapter
      */
     async #sayItAssistant(props) {
-        const assistantDevice = props.testOptions?.assistantDevice || this.config.assistantDevice;
+        const assistantDevice = props.testOptions?.assistantDevice || props.output.assistantDevice;
         if (!assistantDevice) {
             return this.#fail('No assistant instance or satellite defined');
         }
@@ -509,7 +554,7 @@ class Speech2Device {
      * @returns True if the announcement was played (or sent to an older bluetooth-player, which does not answer)
      */
     async #sayItBluetoothPlayer(props) {
-        const device = props.testOptions?.bluetoothPlayerDevice || this.config.bluetoothPlayerDevice;
+        const device = props.testOptions?.bluetoothPlayerDevice || props.output.bluetoothPlayerDevice;
         if (!device) {
             return this.#fail('No bluetooth-player instance or speaker defined');
         }
@@ -623,14 +668,16 @@ class Speech2Device {
      * @returns True if the text was sent to the alexa2 adapter
      */
     async #sayItAlexa(props) {
-        const alexaDevice = props.testOptions?.alexaDevice || this.config.alexaDevice;
+        const alexaDevice = props.testOptions?.alexaDevice || props.output.alexaDevice;
         if (!alexaDevice) {
             return this.#fail('No Alexa device defined');
         }
         if (_a.isPlayFile(props.text)) {
             return this.#fail(`Alexa cannot play the file "${props.text}"`);
         }
-        const command = (props.testOptions?.alexaCommand || this.config.alexaCommand) === 'announcement' ? 'announcement' : 'speak';
+        const command = (props.testOptions?.alexaCommand || props.output.alexaCommand) === 'announcement'
+            ? 'announcement'
+            : 'speak';
         const commandId = `${alexaDevice}.Commands.${command}`;
         const obj = await this.adapter.getForeignObjectAsync(commandId);
         if (!obj) {
@@ -659,7 +706,7 @@ class Speech2Device {
      * @returns True if the file was sent to the kodi adapter
      */
     async #sayItKodi(props) {
-        const kodiInstance = props.testOptions?.kodiInstance || this.config.kodiInstance;
+        const kodiInstance = props.testOptions?.kodiInstance || props.output.kodiInstance;
         if (!kodiInstance) {
             return this.#fail('No Kodi instance defined');
         }
@@ -688,8 +735,8 @@ class Speech2Device {
      * @returns True if the asterisk adapter started the call
      */
     async #sayItAsterisk(props) {
-        const asteriskInstance = props.testOptions?.asteriskInstance || this.config.asteriskInstance;
-        const telnr = props.testOptions?.asteriskTelnr || this.config.asteriskTelnr;
+        const asteriskInstance = props.testOptions?.asteriskInstance || props.output.asteriskInstance;
+        const telnr = props.testOptions?.asteriskTelnr || props.output.asteriskTelnr;
         if (!asteriskInstance) {
             return this.#fail('No asterisk instance defined');
         }
@@ -710,10 +757,10 @@ class Speech2Device {
         if (!audiofile || !/\.(mp3|gsm)$/i.test(audiofile)) {
             return this.#fail(`The asterisk adapter can play only mp3 or gsm files and not "${audiofile}"`);
         }
-        const callerid = props.testOptions?.asteriskCallerId || this.config.asteriskCallerId;
+        const callerid = props.testOptions?.asteriskCallerId || props.output.asteriskCallerId;
         const repeat = parseInt((props.testOptions?.asteriskRepeat !== undefined
             ? props.testOptions.asteriskRepeat
-            : this.config.asteriskRepeat), 10);
+            : props.output.asteriskRepeat), 10);
         const message = { telnr, audiofile };
         if (callerid) {
             message.callerid = callerid;
@@ -780,7 +827,7 @@ class Speech2Device {
      * @returns True if the speaker accepted the notification
      */
     async #sayItBose(props) {
-        const boseInstance = props.testOptions?.boseInstance || this.config.boseInstance;
+        const boseInstance = props.testOptions?.boseInstance || props.output.boseInstance;
         if (!boseInstance) {
             return this.#fail('No Bose SoundTouch instance defined');
         }
@@ -795,7 +842,7 @@ class Speech2Device {
         }
         const url = `${webLink}${result.fileInDB}`;
         // The speaker validates the app key. Any non-empty key is accepted by the replacements of the Bose cloud.
-        const appKey = props.testOptions?.boseAppKey || this.config.boseAppKey || 'ioBroker.sayit';
+        const appKey = props.testOptions?.boseAppKey || props.output.boseAppKey || 'ioBroker.sayit';
         // 0 or no volume: the notification is played with the actual volume of the speaker
         const volume = Math.round(Number(props.volume));
         // "service", "reason" and "message" are shown as artist, track and album in "now playing" of the speaker
@@ -837,7 +884,7 @@ class Speech2Device {
      * @returns True if the file was sent to the fullybrowser adapter
      */
     async #sayItFully(props) {
-        const fullyDevice = props.testOptions?.fullyDevice || this.config.fullyDevice;
+        const fullyDevice = props.testOptions?.fullyDevice || props.output.fullyDevice;
         if (!fullyDevice) {
             return this.#fail('No Fully Kiosk Browser device defined');
         }
@@ -876,7 +923,7 @@ class Speech2Device {
             : this.options.sayLastVolume;
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
-        const mpdInstance = props.testOptions?.mpdInstance || this.config.mpdInstance;
+        const mpdInstance = props.testOptions?.mpdInstance || props.output.mpdInstance;
         const fileName = `${props.volume ? `${props.volume};` : ''}${webLink}${result.fileInDB}`;
         if (mpdInstance && webLink) {
             this.adapter.log.info(`Set "${mpdInstance}.say: ${fileName}`);
@@ -903,7 +950,7 @@ class Speech2Device {
             : this.options.sayLastVolume;
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
-        const chromecastDevice = props.testOptions?.chromecastDevice || this.config.chromecastDevice;
+        const chromecastDevice = props.testOptions?.chromecastDevice || props.output.chromecastDevice;
         // Create announcement JSON
         const announcement = {
             url: `${webLink}${result.fileInDB}`,
@@ -1047,7 +1094,7 @@ class Speech2Device {
         props.volume ||= this.options.sayLastVolume;
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
-        const googleHomeServer = props.testOptions?.googleHomeServer || this.config.googleHomeServer;
+        const googleHomeServer = props.testOptions?.googleHomeServer || props.output.googleHomeServer;
         if (googleHomeServer && webLink) {
             const url = `${webLink}${result.fileInDB}`;
             this.adapter.log.debug(`Send to google home "${googleHomeServer}": ${url}`);
@@ -1065,7 +1112,7 @@ class Speech2Device {
      * @returns True if the request was sent
      */
     async #sayItMP24(props) {
-        const mp24Server = props.testOptions?.mp24Server || this.config.mp24Server;
+        const mp24Server = props.testOptions?.mp24Server || props.output.mp24Server;
         if (mp24Server) {
             // "tts=" says the text, "track=" plays a file, which is stored on the android device.
             // The file name must stay unencoded, because it is a path on the android device
@@ -1102,10 +1149,10 @@ class Speech2Device {
      */
     async #sayItMP24ftp(props) {
         const result = await this.#uploadToStates(props, true);
-        const mp24Server = props.testOptions?.mp24Server || this.config.mp24Server;
-        const ftpPort = props.testOptions?.ftpPort || this.config.ftpPort;
-        const ftpUser = props.testOptions?.ftpUser || this.config.ftpUser;
-        const ftpPassword = props.testOptions?.ftpPassword || this.config.ftpPassword;
+        const mp24Server = props.testOptions?.mp24Server || props.output.mp24Server;
+        const ftpPort = props.testOptions?.ftpPort || props.output.ftpPort;
+        const ftpUser = props.testOptions?.ftpUser || props.output.ftpUser;
+        const ftpPassword = props.testOptions?.ftpPassword || props.output.ftpPassword;
         // Copy mp3 file to an android device to play it later with MediaPlayer
         if (ftpPort && mp24Server && result.fileOnDisk) {
             const ftp = new jsftp_1.default({
@@ -1169,12 +1216,12 @@ class Speech2Device {
      */
     async #sayItSystem(props) {
         const result = await this.#uploadToStates(props, true);
-        const systemCommand = props.testOptions?.systemCommand || this.config.systemCommand;
-        const systemPlayer = props.testOptions?.systemPlayer || this.config.systemPlayer;
+        const systemCommand = props.testOptions?.systemCommand || props.output.systemCommand;
+        const systemPlayer = props.testOptions?.systemPlayer || props.output.systemPlayer;
         const p = (0, node_os_1.platform)();
         let cmd;
         if (props.volume !== undefined) {
-            await this.sayItSystemVolume(props.volume, props.testOptions);
+            await this.sayItSystemVolume(props.volume, props.testOptions?.systemPlayer || props.output.systemPlayer, this.options.singleOutput);
         }
         if (result.fileOnDisk) {
             if (systemCommand) {
@@ -1203,10 +1250,10 @@ class Speech2Device {
                     cmd = `omxplayer -o local "${result.fileOnDisk}"`;
                 }
                 else if (systemPlayer === 'mpg321') {
-                    cmd = `mpg321 -g ${this.options.sayLastVolume} "${result.fileOnDisk}"`;
+                    cmd = `mpg321 -g ${this.#hostVolume ?? this.options.sayLastVolume} "${result.fileOnDisk}"`;
                 }
                 else {
-                    cmd = `mplayer "${result.fileOnDisk}" -volume ${this.options.sayLastVolume}`;
+                    cmd = `mplayer "${result.fileOnDisk}" -volume ${this.#hostVolume ?? this.options.sayLastVolume}`;
                 }
                 try {
                     await this.#exec(cmd);
@@ -1218,7 +1265,9 @@ class Speech2Device {
             else if (p.match(/^win/)) {
                 // windows
                 try {
-                    await this.#spawn((0, node_path_1.normalize)((0, node_path_1.join)(__dirname, '..', 'cmdmp3', 'cmdmp3.exe')), [result.fileOnDisk]);
+                    await this.#spawn((0, node_path_1.normalize)((0, node_path_1.join)(__dirname, '..', '..', 'cmdmp3', 'cmdmp3.exe')), [
+                        result.fileOnDisk,
+                    ]);
                 }
                 catch (e) {
                     return this.#fail(`Cannot play: ${e}`, 'error');
@@ -1237,7 +1286,7 @@ class Speech2Device {
                 return this.#fail(`Unsupported platform: ${p}`, 'error');
             }
         }
-        if (props.text !== this.config.announce) {
+        if (props.text !== props.output.announce) {
             props.duration += 2;
         }
         return true;
@@ -1256,12 +1305,12 @@ class Speech2Device {
         // Call windows own text 2 speech
         const p = (0, node_os_1.platform)();
         if (props.volume !== undefined) {
-            await this.sayItSystemVolume(props.volume, props.testOptions);
+            await this.sayItSystemVolume(props.volume, props.testOptions?.systemPlayer || props.output.systemPlayer, this.options.singleOutput);
         }
         if (p.match(/^win/)) {
             // windows
             try {
-                await this.#spawn((0, node_path_1.normalize)((0, node_path_1.join)(__dirname, '..', 'say', 'SayStatic.exe')), [props.text]);
+                await this.#spawn((0, node_path_1.normalize)((0, node_path_1.join)(__dirname, '..', '..', 'say', 'SayStatic.exe')), [props.text]);
             }
             catch (error) {
                 return this.#fail(`sayItWindows: ${error}`, 'error');
@@ -1277,9 +1326,11 @@ class Speech2Device {
      * Set the volume of the host, where the adapter is running
      *
      * @param level Volume in percent (0..100)
-     * @param testOptions Options provided by the admin test dialog or by a "say" message
+     * @param systemPlayer Player of the output "system" on linux: "mpg321" sets the volume itself
+     * @param updateState True to show the volume in the state "tts.volume" too, which is then the default volume of
+     *  the instance. Only if the host is the only output, so the volume of a text does not change the other outputs.
      */
-    async sayItSystemVolume(level, testOptions) {
+    async sayItSystemVolume(level, systemPlayer, updateState = true) {
         if (level === undefined || level === null || level === '') {
             return;
         }
@@ -1293,13 +1344,15 @@ class Speech2Device {
         if (level > 100) {
             level = 100;
         }
-        if (level === this.options.sayLastVolume) {
+        if (level === this.#hostVolume) {
             return;
         }
-        await this.adapter.setStateAsync('tts.volume', level, true);
-        this.options.sayLastVolume = level;
+        if (updateState) {
+            await this.adapter.setStateAsync('tts.volume', level, true);
+            this.options.sayLastVolume = level;
+        }
+        this.#hostVolume = level;
         const p = (0, node_os_1.platform)();
-        const systemPlayer = testOptions?.systemPlayer || this.config.systemPlayer;
         if (p === 'linux' && systemPlayer !== 'mpg321') {
             // linux. The arguments are given without quotes, because no shell is involved
             try {
@@ -1314,7 +1367,7 @@ class Speech2Device {
             // windows volume is from 0 to 65535
             level = Math.round((65535 * level) / 100); // because this level is from 0 to 100
             try {
-                await this.#spawn((0, node_path_1.normalize)((0, node_path_1.join)(__dirname, '..', 'nircmd', 'nircmdc.exe')), ['setsysvolume', level.toString()], true);
+                await this.#spawn((0, node_path_1.normalize)((0, node_path_1.join)(__dirname, '..', '..', 'nircmd', 'nircmdc.exe')), ['setsysvolume', level.toString()], true);
             }
             catch {
                 this.adapter.log.error('nircmd is not available, so you may hear no audio.');
@@ -1331,14 +1384,25 @@ class Speech2Device {
         }
     }
     /**
-     * Play the generated file or say the text on the configured device
+     * Play the generated file or say the text on the output of the task.
+     * Several outputs can play at the same time: each call gets its own props, and the reason why the output did not
+     * play is written to props.failure.
      *
-     * @param props Text, type, volume, duration and options of the task
+     * @param props Text, output, volume, duration and options of the task
      * @returns True if the file was played
      */
-    async playFile(props) {
-        this.lastFailure = '';
-        const type = props.testOptions?.type || props.type;
+    playFile(props) {
+        props.failure = undefined;
+        return this.#playing.run(props, () => this.#play(props));
+    }
+    /**
+     * Play on the output of the task, see playFile
+     *
+     * @param props Text, output, volume, duration and options of the task
+     * @returns True if the file was played
+     */
+    async #play(props) {
+        const type = props.output.type;
         if (type === 'browser') {
             return await this.#sayItBrowser(props);
         }

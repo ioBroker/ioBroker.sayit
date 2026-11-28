@@ -2,596 +2,720 @@
     "type": "tabs",
     "i18n": true,
     "items": {
-        "_player": {
+        "_outputs": {
             "type": "panel",
-            "label": "Player",
+            "label": "Outputs",
             "items": {
-                "type": {
-                    "type": "select",
-                    "noTranslation": true,
-                    "label": "Type",
-                    "options": [
+                "_outputsInfo": {
+                    "type": "staticText",
+                    "text": "outputs_info",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "outputs": {
+                    "type": "accordion",
+                    "newLine": true,
+                    "titleAttr": "name",
+                    "titleCheckbox": "enabled",
+                    "clone": true,
+                    "items": [
                         {
-                            "value": "browser",
-                            "label": "Browser"
+                            "type": "text",
+                            "attr": "name",
+                            "label": "Name",
+                            "help": "output_name_help",
+                            "default": "",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 3,
+                            "xl": 3
                         },
                         {
-                            "value": "mp24ftp",
-                            "label": "MediaPlayer24+FTP"
+                            "type": "checkbox",
+                            "attr": "enabled",
+                            "label": "Active",
+                            "default": true,
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2
                         },
                         {
-                            "value": "mp24",
-                            "label": "MediaPlayer24"
+                            "type": "checkbox",
+                            "attr": "playAll",
+                            "label": "Plays the texts for all",
+                            "help": "playAll_help",
+                            "default": true,
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 3,
+                            "xl": 3
                         },
                         {
-                            "value": "system",
-                            "label": "System"
+                            "type": "number",
+                            "attr": "volume",
+                            "label": "Volume",
+                            "help": "output_volume_help",
+                            "min": 0,
+                            "max": 100,
+                            "default": "",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2
                         },
                         {
-                            "value": "windows",
-                            "label": "Windows default"
+                            "type": "select",
+                            "noTranslation": true,
+                            "label": "Type",
+                            "options": [
+                                {
+                                    "value": "browser",
+                                    "label": "Browser"
+                                },
+                                {
+                                    "value": "mp24ftp",
+                                    "label": "MediaPlayer24+FTP"
+                                },
+                                {
+                                    "value": "mp24",
+                                    "label": "MediaPlayer24"
+                                },
+                                {
+                                    "value": "system",
+                                    "label": "System"
+                                },
+                                {
+                                    "value": "windows",
+                                    "label": "Windows default"
+                                },
+                                {
+                                    "value": "sonos",
+                                    "label": "Sonos"
+                                },
+                                {
+                                    "value": "heos",
+                                    "label": "Heos"
+                                },
+                                {
+                                    "value": "squeezebox",
+                                    "label": "Squeezebox"
+                                },
+                                {
+                                    "value": "wiim",
+                                    "label": "WiiM / LinkPlay"
+                                },
+                                {
+                                    "value": "assistant",
+                                    "label": "Assistant satellites"
+                                },
+                                {
+                                    "value": "bluetoothPlayer",
+                                    "label": "Bluetooth speakers (bluetooth-player)"
+                                },
+                                {
+                                    "value": "alexa",
+                                    "label": "Alexa"
+                                },
+                                {
+                                    "value": "bose",
+                                    "label": "Bose SoundTouch"
+                                },
+                                {
+                                    "value": "kodi",
+                                    "label": "Kodi"
+                                },
+                                {
+                                    "value": "asterisk",
+                                    "label": "Asterisk (phone call)"
+                                },
+                                {
+                                    "value": "fully",
+                                    "label": "Fully Kiosk Browser"
+                                },
+                                {
+                                    "value": "chromecast",
+                                    "label": "Chromecast"
+                                },
+                                {
+                                    "value": "mpd",
+                                    "label": "MPD"
+                                },
+                                {
+                                    "value": "googleHome",
+                                    "label": "Google Home"
+                                }
+                            ],
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 6,
+                            "lg": 4,
+                            "xl": 4,
+                            "attr": "type",
+                            "newLine": true,
+                            "default": "system"
                         },
                         {
-                            "value": "sonos",
-                            "label": "Sonos"
+                            "type": "infoBox",
+                            "newLine": true,
+                            "boxType": "warning",
+                            "closeable": false,
+                            "text": "info_no_restore",
+                            "hidden": "data.type !== 'googleHome'",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 8,
+                            "xl": 8,
+                            "attr": "_noRestoreInfo"
                         },
                         {
-                            "value": "heos",
-                            "label": "Heos"
+                            "type": "infoBox",
+                            "newLine": true,
+                            "boxType": "warning",
+                            "closeable": false,
+                            "text": "info_no_restore_kodi",
+                            "hidden": "data.type !== 'kodi'",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 8,
+                            "xl": 8,
+                            "attr": "_kodiInfo"
                         },
                         {
-                            "value": "squeezebox",
-                            "label": "Squeezebox"
+                            "type": "infoBox",
+                            "newLine": true,
+                            "boxType": "info",
+                            "closeable": false,
+                            "text": "info_asterisk",
+                            "hidden": "data.type !== 'asterisk'",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 8,
+                            "xl": 8,
+                            "attr": "_asteriskInfo"
                         },
                         {
-                            "value": "wiim",
-                            "label": "WiiM / LinkPlay"
+                            "type": "infoBox",
+                            "newLine": true,
+                            "boxType": "info",
+                            "closeable": false,
+                            "text": "info_bose",
+                            "hidden": "data.type !== 'bose'",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 8,
+                            "xl": 8,
+                            "attr": "_boseInfo"
                         },
                         {
-                            "value": "assistant",
-                            "label": "Assistant satellites"
+                            "newLine": true,
+                            "type": "text",
+                            "label": "System command",
+                            "hidden": "data.type !== 'system'",
+                            "help": "optional - If player does not work",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "systemCommand",
+                            "default": ""
                         },
                         {
-                            "value": "bluetoothPlayer",
-                            "label": "Bluetooth speakers (bluetooth-player)"
+                            "type": "select",
+                            "label": "Linux player",
+                            "hidden": "data.type !== 'system' || data.command",
+                            "noTranslation": true,
+                            "options": [
+                                {
+                                    "value": "mpg321",
+                                    "label": "mpg321"
+                                },
+                                {
+                                    "value": "omxplayer",
+                                    "label": "omxplayer"
+                                },
+                                {
+                                    "value": "mplayer",
+                                    "label": "mplayer"
+                                }
+                            ],
+                            "help": "Ignore for non linux OS",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "systemPlayer",
+                            "default": "mplayer"
                         },
                         {
-                            "value": "alexa",
-                            "label": "Alexa"
+                            "newLine": true,
+                            "type": "fileSelector",
+                            "label": "Announce",
+                            "help": "announce_help",
+                            "fileTypes": "audio",
+                            "pattern": "tts.userfiles/*.mp3",
+                            "objectID": "sayit.%INSTANCE%",
+                            "hidden": "data.type === 'googleHome' || data.type === 'alexa' || data.type === 'asterisk'",
+                            "upload": "tts.userfiles/",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 6,
+                            "lg": 4,
+                            "xl": 4,
+                            "attr": "announce",
+                            "default": ""
                         },
                         {
-                            "value": "bose",
-                            "label": "Bose SoundTouch"
+                            "newLine": true,
+                            "type": "number",
+                            "label": "Announce timeout",
+                            "help": "in seconds",
+                            "hidden": "(data.type !== 'mp24' && data.type !== 'windows') || !data.announce",
+                            "min": 0,
+                            "max": 1000,
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "annoTimeout",
+                            "default": 15
                         },
                         {
-                            "value": "kodi",
-                            "label": "Kodi"
+                            "type": "number",
+                            "label": "Announce duration",
+                            "min": 0,
+                            "max": 99,
+                            "help": "in seconds",
+                            "hidden": "(data.type !== 'mp24' && data.type !== 'windows') || !data.announce",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "annoDuration",
+                            "default": 0
                         },
                         {
-                            "value": "asterisk",
-                            "label": "Asterisk (phone call)"
+                            "type": "number",
+                            "label": "Announce volume",
+                            "min": 0,
+                            "max": 100,
+                            "help": "in % to playing volume",
+                            "hidden": "(data.type !== 'mp24' && data.type !== 'windows') || !data.announce",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "annoVolume",
+                            "default": 70
                         },
                         {
-                            "value": "fully",
-                            "label": "Fully Kiosk Browser"
+                            "newLine": true,
+                            "type": "selectSendTo",
+                            "label": "Device",
+                            "command": "browseChromecast",
+                            "noTranslation": true,
+                            "hidden": "data.type !== 'chromecast'",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 6,
+                            "lg": 4,
+                            "xl": 4,
+                            "attr": "chromecastDevice",
+                            "default": ""
                         },
                         {
-                            "value": "chromecast",
-                            "label": "Chromecast"
+                            "newLine": true,
+                            "type": "autocompleteSendTo",
+                            "command": "browseGoogleHome",
+                            "label": "Google home server",
+                            "hidden": "data.type !== 'googleHome'",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 6,
+                            "lg": 4,
+                            "xl": 4,
+                            "attr": "googleHomeServer",
+                            "default": ""
                         },
                         {
-                            "value": "mpd",
-                            "label": "MPD"
+                            "newLine": true,
+                            "type": "text",
+                            "label": "Server IP Address",
+                            "hidden": "data.type !== 'mp24ftp' && data.type !== 'mp24'",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 6,
+                            "lg": 4,
+                            "xl": 4,
+                            "attr": "mp24Server",
+                            "default": ""
                         },
                         {
-                            "value": "googleHome",
-                            "label": "Google Home"
+                            "newLine": true,
+                            "type": "number",
+                            "label": "FTP Port",
+                            "hidden": "data.type !== 'mp24ftp'",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "ftpPort",
+                            "default": 21
+                        },
+                        {
+                            "type": "text",
+                            "label": "FTP User",
+                            "hidden": "data.type !== 'mp24ftp'",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "ftpUser",
+                            "default": ""
+                        },
+                        {
+                            "type": "password",
+                            "label": "FTP Password",
+                            "hidden": "data.type !== 'mp24ftp'",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "ftpPassword",
+                            "default": ""
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "label": "Device",
+                            "hidden": "data.type !== 'sonos'",
+                            "command": "browseSonos",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "sonosDevice",
+                            "default": ""
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "label": "Device",
+                            "hidden": "data.type !== 'heos'",
+                            "command": "browseHeos",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "heosDevice",
+                            "default": ""
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "label": "Device",
+                            "hidden": "data.type !== 'squeezebox'",
+                            "command": "browseSqueezebox",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "squeezeboxDevice",
+                            "default": ""
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "label": "Device",
+                            "hidden": "data.type !== 'wiim'",
+                            "command": "browseWiim",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "wiimDevice",
+                            "default": ""
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "label": "Device",
+                            "hidden": "data.type !== 'assistant'",
+                            "command": "browseAssistant",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "assistantDevice",
+                            "default": ""
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "label": "Device",
+                            "hidden": "data.type !== 'bluetoothPlayer'",
+                            "command": "browseBluetoothPlayer",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "bluetoothPlayerDevice",
+                            "default": ""
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "label": "Device",
+                            "hidden": "data.type !== 'alexa'",
+                            "command": "browseAlexa",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "alexaDevice",
+                            "default": ""
+                        },
+                        {
+                            "type": "select",
+                            "label": "Alexa command",
+                            "hidden": "data.type !== 'alexa'",
+                            "options": [
+                                {
+                                    "value": "speak",
+                                    "label": "Speak"
+                                },
+                                {
+                                    "value": "announcement",
+                                    "label": "Announcement with the chime of Alexa"
+                                }
+                            ],
+                            "default": "speak",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "alexaCommand"
+                        },
+                        {
+                            "type": "instance",
+                            "label": "Device",
+                            "hidden": "data.type !== 'bose'",
+                            "adapter": "bosesoundtouch",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "boseInstance",
+                            "default": ""
+                        },
+                        {
+                            "type": "text",
+                            "label": "Bose app key",
+                            "help": "bose_app_key_help",
+                            "hidden": "data.type !== 'bose'",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "boseAppKey",
+                            "default": ""
+                        },
+                        {
+                            "type": "instance",
+                            "label": "Device",
+                            "hidden": "data.type !== 'kodi'",
+                            "adapter": "kodi",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "kodiInstance",
+                            "default": ""
+                        },
+                        {
+                            "type": "instance",
+                            "label": "Device",
+                            "hidden": "data.type !== 'asterisk'",
+                            "adapter": "asterisk",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "asteriskInstance",
+                            "default": ""
+                        },
+                        {
+                            "type": "text",
+                            "label": "Telephone number",
+                            "hidden": "data.type !== 'asterisk'",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "asteriskTelnr",
+                            "default": ""
+                        },
+                        {
+                            "type": "text",
+                            "label": "Caller ID",
+                            "help": "asterisk_callerid_help",
+                            "hidden": "data.type !== 'asterisk'",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "asteriskCallerId",
+                            "default": ""
+                        },
+                        {
+                            "type": "number",
+                            "label": "Repeat message",
+                            "help": "asterisk_repeat_help",
+                            "min": 1,
+                            "hidden": "data.type !== 'asterisk'",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "asteriskRepeat",
+                            "default": ""
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "label": "Device",
+                            "hidden": "data.type !== 'fully'",
+                            "command": "browseFully",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "fullyDevice",
+                            "default": ""
+                        },
+                        {
+                            "type": "instance",
+                            "label": "Device",
+                            "hidden": "data.type !== 'mpd'",
+                            "adapter": "mpd",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "mpdInstance",
+                            "default": ""
+                        },
+                        {
+                            "newLine": true,
+                            "type": "text",
+                            "label": "Browser instance",
+                            "help": "browser_instance_help",
+                            "hidden": "data.type !== 'browser'",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 3,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "browserInstance",
+                            "default": "FFFFFFFF"
+                        },
+                        {
+                            "newLine": true,
+                            "type": "select",
+                            "label": "Vis instances",
+                            "options": [
+                                {
+                                    "value": "",
+                                    "label": "vis.0 and vis-2.0"
+                                },
+                                {
+                                    "value": "1",
+                                    "label": "vis.0 (deprecated)"
+                                },
+                                {
+                                    "value": "2",
+                                    "label": "vis-2.0 (New)"
+                                },
+                                {
+                                    "value": "aura",
+                                    "label": "Aura dashboards"
+                                }
+                            ],
+                            "hidden": "data.type !== 'browser'",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 3,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "browserVis",
+                            "default": ""
+                        },
+                        {
+                            "type": "instance",
+                            "adapter": "aura",
+                            "label": "Aura instance",
+                            "hidden": "data.type !== 'browser' || data.browserVis !== 'aura'",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 3,
+                            "lg": 2,
+                            "xl": 2,
+                            "attr": "browserAuraInstance",
+                            "default": ""
+                        },
+                        {
+                            "newLine": true,
+                            "variant": "contained",
+                            "type": "sendTo",
+                            "label": "Test",
+                            "command": "test",
+                            "jsonData": "${JSON.stringify({ ...data, webInstance: globalData.webInstance, webServer: globalData.webServer })}",
+                            "icon": "send",
+                            "showProcess": true,
+                            "timeout": 180000,
+                            "attr": "_test"
                         }
                     ],
                     "xs": 12,
                     "sm": 12,
-                    "md": 6,
-                    "lg": 4,
-                    "xl": 4
-                },
-                "_noRestoreInfo": {
-                    "type": "infoBox",
-                    "newLine": true,
-                    "boxType": "warning",
-                    "closeable": false,
-                    "text": "info_no_restore",
-                    "hidden": "data.type !== 'googleHome'",
-                    "xs": 12,
-                    "sm": 12,
                     "md": 12,
-                    "lg": 8,
-                    "xl": 8
-                },
-                "_kodiInfo": {
-                    "type": "infoBox",
-                    "newLine": true,
-                    "boxType": "warning",
-                    "closeable": false,
-                    "text": "info_no_restore_kodi",
-                    "hidden": "data.type !== 'kodi'",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 8,
-                    "xl": 8
-                },
-                "_asteriskInfo": {
-                    "type": "infoBox",
-                    "newLine": true,
-                    "boxType": "info",
-                    "closeable": false,
-                    "text": "info_asterisk",
-                    "hidden": "data.type !== 'asterisk'",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 8,
-                    "xl": 8
-                },
-                "_boseInfo": {
-                    "type": "infoBox",
-                    "newLine": true,
-                    "boxType": "info",
-                    "closeable": false,
-                    "text": "info_bose",
-                    "hidden": "data.type !== 'bose'",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 8,
-                    "xl": 8
-                },
-                "systemCommand": {
-                    "newLine": true,
-                    "type": "text",
-                    "label": "System command",
-                    "hidden": "data.type !== 'system'",
-                    "help": "optional - If player does not work",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "systemPlayer": {
-                    "type": "select",
-                    "label": "Linux player",
-                    "hidden": "data.type !== 'system' || data.command",
-                    "noTranslation": true,
-                    "options": [
-                        {
-                            "value": "mpg321",
-                            "label": "mpg321"
-                        },
-                        {
-                            "value": "omxplayer",
-                            "label": "omxplayer"
-                        },
-                        {
-                            "value": "mplayer",
-                            "label": "mplayer"
-                        }
-                    ],
-                    "help": "Ignore for non linux OS",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "announce": {
-                    "newLine": true,
-                    "type": "fileSelector",
-                    "label": "Announce",
-                    "help": "announce_help",
-                    "fileTypes": "audio",
-                    "pattern": "tts.userfiles/*.mp3",
-                    "objectID": "sayit.%INSTANCE%",
-                    "hidden": "data.type === 'googleHome' || data.type === 'alexa' || data.type === 'asterisk'",
-                    "noTranslation": true,
-                    "upload": "tts.userfiles/",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 4,
-                    "xl": 4
-                },
-                "annoTimeout": {
-                    "newLine": true,
-                    "type": "number",
-                    "label": "Announce timeout",
-                    "help": "in seconds",
-                    "hidden": "(data.type !== 'mp24' && data.type !== 'windows') || !data.announce",
-                    "min": 0,
-                    "max": 1000,
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "annoDuration": {
-                    "type": "number",
-                    "label": "Announce duration",
-                    "min": 0,
-                    "max": 99,
-                    "help": "in seconds",
-                    "hidden": "(data.type !== 'mp24' && data.type !== 'windows') || !data.announce",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "annoVolume": {
-                    "type": "number",
-                    "label": "Announce volume",
-                    "min": 0,
-                    "max": 100,
-                    "help": "in % to playing volume",
-                    "hidden": "(data.type !== 'mp24' && data.type !== 'windows') || !data.announce",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "cache": {
-                    "newLine": true,
-                    "type": "checkbox",
-                    "label": "Cache",
-                    "help": "Cache generated files",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "cacheExpiryDays": {
-                    "type": "number",
-                    "min": 0,
-                    "max": 1000,
-                    "label": "Cache-Expiry",
-                    "help": "in days",
-                    "hidden": "!data.cache",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "cacheDir": {
-                    "type": "text",
-                    "label": "Cache directory",
-                    "help": "Relative to iobroker-data/sayit or absolute",
-                    "hidden": "!data.cache",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 8,
-                    "lg": 4,
-                    "xl": 4
-                },
-                "chromecastDevice": {
-                    "newLine": true,
-                    "type": "selectSendTo",
-                    "label": "Device",
-                    "command": "browseChromecast",
-                    "noTranslation": true,
-                    "hidden": "data.type !== 'chromecast'",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 4,
-                    "xl": 4
-                },
-                "googleHomeServer": {
-                    "newLine": true,
-                    "type": "autocompleteSendTo",
-                    "command": "browseGoogleHome",
-                    "label": "Google home server",
-                    "hidden": "data.type !== 'googleHome'",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 4,
-                    "xl": 4
-                },
-                "mp24Server": {
-                    "newLine": true,
-                    "type": "text",
-                    "label": "Server IP Address",
-                    "hidden": "data.type !== 'mp24ftp' && data.type !== 'mp24'",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 4,
-                    "xl": 4
-                },
-                "ftpPort": {
-                    "newLine": true,
-                    "type": "number",
-                    "label": "FTP Port",
-                    "hidden": "data.type !== 'mp24ftp'",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "ftpUser": {
-                    "type": "text",
-                    "label": "FTP User",
-                    "hidden": "data.type !== 'mp24ftp'",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "ftpPassword": {
-                    "type": "password",
-                    "label": "FTP Password",
-                    "hidden": "data.type !== 'mp24ftp'",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "sonosDevice": {
-                    "type": "selectSendTo",
-                    "label": "Device",
-                    "hidden": "data.type !== 'sonos'",
-                    "command": "browseSonos",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "heosDevice": {
-                    "type": "selectSendTo",
-                    "label": "Device",
-                    "hidden": "data.type !== 'heos'",
-                    "command": "browseHeos",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "squeezeboxDevice": {
-                    "type": "selectSendTo",
-                    "label": "Device",
-                    "hidden": "data.type !== 'squeezebox'",
-                    "command": "browseSqueezebox",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "wiimDevice": {
-                    "type": "selectSendTo",
-                    "label": "Device",
-                    "hidden": "data.type !== 'wiim'",
-                    "command": "browseWiim",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "assistantDevice": {
-                    "type": "selectSendTo",
-                    "label": "Device",
-                    "hidden": "data.type !== 'assistant'",
-                    "command": "browseAssistant",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "bluetoothPlayerDevice": {
-                    "type": "selectSendTo",
-                    "label": "Device",
-                    "hidden": "data.type !== 'bluetoothPlayer'",
-                    "command": "browseBluetoothPlayer",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "alexaDevice": {
-                    "type": "selectSendTo",
-                    "label": "Device",
-                    "hidden": "data.type !== 'alexa'",
-                    "command": "browseAlexa",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "alexaCommand": {
-                    "type": "select",
-                    "label": "Alexa command",
-                    "hidden": "data.type !== 'alexa'",
-                    "options": [
-                        { "value": "speak", "label": "Speak" },
-                        { "value": "announcement", "label": "Announcement with the chime of Alexa" }
-                    ],
-                    "default": "speak",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "boseInstance": {
-                    "type": "instance",
-                    "label": "Device",
-                    "hidden": "data.type !== 'bose'",
-                    "adapter": "bosesoundtouch",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "boseAppKey": {
-                    "type": "text",
-                    "label": "Bose app key",
-                    "help": "bose_app_key_help",
-                    "hidden": "data.type !== 'bose'",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "kodiInstance": {
-                    "type": "instance",
-                    "label": "Device",
-                    "hidden": "data.type !== 'kodi'",
-                    "adapter": "kodi",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "asteriskInstance": {
-                    "type": "instance",
-                    "label": "Device",
-                    "hidden": "data.type !== 'asterisk'",
-                    "adapter": "asterisk",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "asteriskTelnr": {
-                    "type": "text",
-                    "label": "Telephone number",
-                    "hidden": "data.type !== 'asterisk'",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "asteriskCallerId": {
-                    "type": "text",
-                    "label": "Caller ID",
-                    "help": "asterisk_callerid_help",
-                    "hidden": "data.type !== 'asterisk'",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "asteriskRepeat": {
-                    "type": "number",
-                    "label": "Repeat message",
-                    "help": "asterisk_repeat_help",
-                    "min": 1,
-                    "hidden": "data.type !== 'asterisk'",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "fullyDevice": {
-                    "type": "selectSendTo",
-                    "label": "Device",
-                    "hidden": "data.type !== 'fully'",
-                    "command": "browseFully",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "mpdInstance": {
-                    "type": "instance",
-                    "label": "Device",
-                    "hidden": "data.type !== 'mpd'",
-                    "adapter": "mpd",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 4,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "browserInstance": {
-                    "newLine": true,
-                    "type": "text",
-                    "label": "Browser instance",
-                    "help": "browser_instance_help",
-                    "hidden": "data.type !== 'browser'",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 3,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "browserVis": {
-                    "newLine": true,
-                    "type": "select",
-                    "label": "Vis instances",
-                    "options": [
-                        {
-                            "value": "",
-                            "label": "vis.0 and vis-2.0"
-                        },
-                        {
-                            "value": "1",
-                            "label": "vis.0 (deprecated)"
-                        },
-                        {
-                            "value": "2",
-                            "label": "vis-2.0 (New)"
-                        },
-                        {
-                            "value": "aura",
-                            "label": "Aura dashboards"
-                        }
-                    ],
-                    "hidden": "data.type !== 'browser'",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 3,
-                    "lg": 2,
-                    "xl": 2
-                },
-                "browserAuraInstance": {
-                    "type": "instance",
-                    "adapter": "aura",
-                    "label": "Aura instance",
-                    "hidden": "data.type !== 'browser' || data.browserVis !== 'aura'",
-                    "xs": 12,
-                    "sm": 6,
-                    "md": 3,
-                    "lg": 2,
-                    "xl": 2
+                    "lg": 12,
+                    "xl": 12
                 },
                 "webInstance": {
                     "newLine": true,
                     "type": "instance",
                     "adapter": "web",
                     "label": "Web instance",
-                    "hidden": "data.type !== 'sonos' && data.type !== 'heos' && data.type !== 'squeezebox' && data.type !== 'wiim' && data.type !== 'assistant' && data.type !== 'bose' && data.type !== 'kodi' && data.type !== 'fully' && data.type !== 'chromecast' && data.type !== 'mpd' && data.type !== 'googleHome'",
+                    "hidden": "!(data.outputs || []).some(o => o.enabled !== false && ['sonos','heos','squeezebox','wiim','assistant','bose','kodi','fully','chromecast','mpd','googleHome'].includes(o.type))",
                     "xs": 12,
                     "sm": 6,
                     "md": 4,
@@ -603,23 +727,12 @@
                     "onlyIp4": true,
                     "noInternal": true,
                     "label": "Web server IP",
-                    "hidden": "data.type !== 'sonos' && data.type !== 'heos' && data.type !== 'squeezebox' && data.type !== 'wiim' && data.type !== 'assistant' && data.type !== 'bose' && data.type !== 'kodi' && data.type !== 'fully' && data.type !== 'chromecast' && data.type !== 'mpd' && data.type !== 'googleHome'",
+                    "hidden": "!(data.outputs || []).some(o => o.enabled !== false && ['sonos','heos','squeezebox','wiim','assistant','bose','kodi','fully','chromecast','mpd','googleHome'].includes(o.type))",
                     "xs": 12,
                     "sm": 6,
                     "md": 4,
                     "lg": 2,
                     "xl": 2
-                },
-                "_test": {
-                    "newLine": true,
-                    "variant": "contained",
-                    "type": "sendTo",
-                    "label": "Test",
-                    "command": "test",
-                    "jsonData": "${JSON.stringify(data)}",
-                    "icon": "send",
-                    "showProcess": true,
-                    "timeout": 180000
                 }
             }
         },
@@ -633,15 +746,42 @@
                     "label": "Provider",
                     "defaultFunc": "!data.engine ? 'google' : data.engine === 'freeTTS' ? 'freeTTS' : data.engine === 'piper' ? 'piper' : data.engine === 'openrouter' ? 'openrouter' : data.engine.startsWith('ru_YA') ? 'yandex' : data.engine.includes('_AP_') ? 'polly' : data.engine.includes('_CLOUD_') ? 'cloud' : data.engine.includes('CoquiTTS') ? 'CoquiTTS' : data.engine.includes('-') && data.engine !== 'zh-CN' ? 'PicoTTS' : 'google'",
                     "options": [
-                        { "value": "google", "label": "Google" },
-                        { "value": "freeTTS", "label": "FreeTTS (freetts.org)" },
-                        { "value": "piper", "label": "Piper (local server)" },
-                        { "value": "openrouter", "label": "OpenRouter (many providers, API key)" },
-                        { "value": "yandex", "label": "Yandex" },
-                        { "value": "cloud", "label": "ioBroker Cloud" },
-                        { "value": "PicoTTS", "label": "PicoTTS (offline)" },
-                        { "value": "CoquiTTS", "label": "Coqui TTS (offline)" },
-                        { "value": "polly", "label": "AWS Polly" }
+                        {
+                            "value": "google",
+                            "label": "Google"
+                        },
+                        {
+                            "value": "freeTTS",
+                            "label": "FreeTTS (freetts.org)"
+                        },
+                        {
+                            "value": "piper",
+                            "label": "Piper (local server)"
+                        },
+                        {
+                            "value": "openrouter",
+                            "label": "OpenRouter (many providers, API key)"
+                        },
+                        {
+                            "value": "yandex",
+                            "label": "Yandex"
+                        },
+                        {
+                            "value": "cloud",
+                            "label": "ioBroker Cloud"
+                        },
+                        {
+                            "value": "PicoTTS",
+                            "label": "PicoTTS (offline)"
+                        },
+                        {
+                            "value": "CoquiTTS",
+                            "label": "Coqui TTS (offline)"
+                        },
+                        {
+                            "value": "polly",
+                            "label": "AWS Polly"
+                        }
                     ],
                     "xs": 12,
                     "sm": 12,
@@ -1551,7 +1691,9 @@
                     "type": "selectSendTo",
                     "command": "getFreeTtsVoices",
                     "jsonData": "{\"hasApiKey\": ${!!data.freettsApiKey}}",
-                    "alsoDependsOn": ["freettsApiKey"],
+                    "alsoDependsOn": [
+                        "freettsApiKey"
+                    ],
                     "label": "Voice",
                     "noTranslation": true,
                     "manual": true,
@@ -1608,7 +1750,9 @@
                     "type": "selectSendTo",
                     "command": "getPiperVoices",
                     "jsonData": "${JSON.stringify({ server: data.piperServer })}",
-                    "alsoDependsOn": ["piperServer"],
+                    "alsoDependsOn": [
+                        "piperServer"
+                    ],
                     "label": "Voice",
                     "help": "piper_voice_help",
                     "noTranslation": true,
@@ -1652,9 +1796,18 @@
                     "label": "Credentials type",
                     "help": "openrouter_key_help",
                     "options": [
-                        { "label": "System-wide AI settings", "value": "system" },
-                        { "label": "System credentials", "value": "manager" },
-                        { "label": "Manual", "value": "manual" }
+                        {
+                            "label": "System-wide AI settings",
+                            "value": "system"
+                        },
+                        {
+                            "label": "System credentials",
+                            "value": "manager"
+                        },
+                        {
+                            "label": "Manual",
+                            "value": "manual"
+                        }
                     ],
                     "default": "system",
                     "hidden": "data.engine != 'openrouter'",
@@ -1669,7 +1822,10 @@
                     "type": "textSendTo",
                     "command": "getOpenRouterSystemInfo",
                     "container": "div",
-                    "alsoDependsOn": ["openrouterCredentialType", "engine"],
+                    "alsoDependsOn": [
+                        "openrouterCredentialType",
+                        "engine"
+                    ],
                     "hidden": "data.engine != 'openrouter' || (data.openrouterCredentialType || 'system') !== 'system'",
                     "xs": 12,
                     "sm": 12,
@@ -1737,7 +1893,9 @@
                     "type": "selectSendTo",
                     "command": "getOpenRouterVoices",
                     "jsonData": "${JSON.stringify({ model: data.openrouterModel })}",
-                    "alsoDependsOn": ["openrouterModel"],
+                    "alsoDependsOn": [
+                        "openrouterModel"
+                    ],
                     "label": "Voice",
                     "help": "openrouter_voice_help",
                     "noTranslation": true,
@@ -1793,14 +1951,38 @@
                     "hidden": "data.engine != 'ru_YA_CLOUD'",
                     "noTranslation": true,
                     "options": [
-                        { "value": "alyss", "label": "alyss" },
-                        { "value": "oksana", "label": "oksana" },
-                        { "value": "jane", "label": "jane" },
-                        { "value": "zahar", "label": "zahar" },
-                        { "value": "nick", "label": "nick" },
-                        { "value": "ermil", "label": "ermil" },
-                        { "value": "alena", "label": "alena Premium" },
-                        { "value": "filipp", "label": "filipp Premium" }
+                        {
+                            "value": "alyss",
+                            "label": "alyss"
+                        },
+                        {
+                            "value": "oksana",
+                            "label": "oksana"
+                        },
+                        {
+                            "value": "jane",
+                            "label": "jane"
+                        },
+                        {
+                            "value": "zahar",
+                            "label": "zahar"
+                        },
+                        {
+                            "value": "nick",
+                            "label": "nick"
+                        },
+                        {
+                            "value": "ermil",
+                            "label": "ermil"
+                        },
+                        {
+                            "value": "alena",
+                            "label": "alena Premium"
+                        },
+                        {
+                            "value": "filipp",
+                            "label": "filipp Premium"
+                        }
                     ],
                     "xs": 12,
                     "sm": 12,
@@ -1815,8 +1997,14 @@
                     "hidden": "data.engine != 'ru_YA'",
                     "noTranslation": true,
                     "options": [
-                        { "value": "jane", "label": "jane" },
-                        { "value": "zahar", "label": "zahar" }
+                        {
+                            "value": "jane",
+                            "label": "jane"
+                        },
+                        {
+                            "value": "zahar",
+                            "label": "zahar"
+                        }
                     ],
                     "xs": 12,
                     "sm": 6,
@@ -1830,11 +2018,26 @@
                     "label": "Emotion",
                     "noTranslation": true,
                     "options": [
-                        { "value": "none", "label": "None" },
-                        { "value": "good", "label": "Good" },
-                        { "value": "neutral", "label": "Neutral" },
-                        { "value": "evil", "label": "Evil" },
-                        { "value": "mixed", "label": "Mixed" }
+                        {
+                            "value": "none",
+                            "label": "None"
+                        },
+                        {
+                            "value": "good",
+                            "label": "Good"
+                        },
+                        {
+                            "value": "neutral",
+                            "label": "Neutral"
+                        },
+                        {
+                            "value": "evil",
+                            "label": "Evil"
+                        },
+                        {
+                            "value": "mixed",
+                            "label": "Mixed"
+                        }
                     ],
                     "xs": 12,
                     "sm": 6,
@@ -1888,8 +2091,14 @@
                     "type": "select",
                     "label": "Credentials type",
                     "options": [
-                        { "label": "System credentials", "value": "manager" },
-                        { "label": "Manual", "value": "manual" }
+                        {
+                            "label": "System credentials",
+                            "value": "manager"
+                        },
+                        {
+                            "label": "Manual",
+                            "value": "manual"
+                        }
                     ],
                     "default": "manual",
                     "hidden": "!data.engine || !data.engine.includes('_AP_')",
@@ -2028,6 +2237,41 @@
                     "md": 4,
                     "lg": 2,
                     "xl": 2
+                },
+                "cache": {
+                    "newLine": true,
+                    "type": "checkbox",
+                    "label": "Cache",
+                    "help": "Cache generated files",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 2,
+                    "xl": 2
+                },
+                "cacheExpiryDays": {
+                    "type": "number",
+                    "min": 0,
+                    "max": 1000,
+                    "label": "Cache-Expiry",
+                    "help": "in days",
+                    "hidden": "!data.cache",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 2,
+                    "xl": 2
+                },
+                "cacheDir": {
+                    "type": "text",
+                    "label": "Cache directory",
+                    "help": "Relative to iobroker-data/sayit or absolute",
+                    "hidden": "!data.cache",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 8,
+                    "lg": 4,
+                    "xl": 4
                 },
                 "_testText": {
                     "newLine": true,

@@ -29,8 +29,17 @@ import {
 } from './lib/standard';
 import Text2Speech from './lib/text2speech';
 import Speech2Device from './lib/speech2device';
+import { convertOutput, isActive, messageOutput, routeOutputs, WEB_SERVER_TYPES, withIds } from './lib/outputs';
 import { Adapter, type AdapterOptions, getAbsoluteDefaultDataDir } from '@iobroker/adapter-core';
-import type { EngineType, SayItAdapterConfig, SayItDeviceProps, SayItProps, TestOptions } from './types';
+import type {
+    EngineType,
+    SayItAdapterConfig,
+    SayItDeviceProps,
+    SayItOutput,
+    SayItProps,
+    TestOptions,
+    UploadResult,
+} from './types';
 import { openRouterModelOptions, openRouterSystemCredential, openRouterVoiceOptions } from './lib/openrouter';
 
 /**
@@ -271,7 +280,7 @@ interface SayTask {
     combined: string;
     /** Text to say or the name of the file to play */
     text: string;
-    /** Volume in percent (0..100) */
+    /** Volume in percent (0..100), if the text or the message gives one. Otherwise, each output has its own volume */
     volume?: number;
     /** Engine (language) that must be used for this text */
     language: EngineType;
@@ -279,6 +288,25 @@ interface SayTask {
     onlyCache?: boolean;
     /** Options provided by the admin test dialog or by a "say" message */
     testOptions?: SayItProps['testOptions'];
+    /** The outputs that play the text, at the same time */
+    targets: SayItOutput[];
+    /**
+     * Only for the announcement in front of a text: the gong of every output (by its ID), as each output has its own,
+     * and its volume in percent of the volume of the text
+     */
+    gongs?: Record<string, { file: string; volume: number }>;
+}
+
+/** Result of one output that played a task */
+interface PlayResult {
+    /** Name of the output */
+    name: string;
+    /** True if the output played the task */
+    ok: boolean;
+    /** Why the output did not play */
+    failure?: string;
+    /** When the output is done (timestamp): when it played the task plus the duration of the file */
+    end: number;
 }
 
 export class SayItAdapter extends Adapter {
@@ -294,8 +322,10 @@ export class SayItAdapter extends Adapter {
 
     /** Last text that was generated into MP3FILE, like "[de]Hallo" */
     private sayLastGeneratedText = '';
-    /** Timestamp of the last played text. Used to decide if the announcement must be played */
-    private lastSay: number | null = null;
+    /** Timestamp of the last played text of every output (by its ID). Used to decide if the announcement must be played */
+    private readonly lastSays: Record<string, number> = {};
+    /** The outputs of the settings with the IDs of their states and the announcement files extracted to the disk */
+    private outputs: SayItOutput[] = [];
     /** Extension of the generated files. "ogg" only for the Yandex cloud engine */
     private fileExt = 'mp3';
     private text2speech: Text2Speech | null = null;
@@ -320,6 +350,7 @@ export class SayItAdapter extends Adapter {
         outFileExt: string;
         webLink: string;
         sayLastVolume: number;
+        singleOutput: boolean;
         getWebLink: (
             instance: ioBroker.InstanceObject,
             webServer: string,
@@ -347,14 +378,20 @@ export class SayItAdapter extends Adapter {
                         if (Number.isNaN(volume)) {
                             return this.log.warn(`Invalid volume value: ${JSON.stringify(state.val)}`);
                         }
-                        if (this.config.type === 'system') {
-                            void this.speech2device
-                                ?.sayItSystemVolume(volume)
-                                .catch((err: Error) => this.log.error(`Cannot set volume: ${err}`));
-                        } else if (this.options) {
-                            this.options.sayLastVolume = volume;
-                            void this.setState('tts.volume', volume, true);
+                        this.setVolume(volume).catch((err: Error) => this.log.error(`Cannot set volume: ${err}`));
+                    } else if (id.startsWith(`${this.namespace}.outputs.`) && id.endsWith('.text')) {
+                        // The text of one output, like "sayit.0.outputs.kitchen.text"
+                        const outputId = id.substring(`${this.namespace}.outputs.`.length, id.length - '.text'.length);
+                        const output = this.outputs.find(o => o.id === outputId && isActive(o));
+                        if (!output) {
+                            return this.log.warn(`The output "${outputId}" is not active`);
                         }
+                        if (state.val === null || state.val === undefined || state.val === '') {
+                            return;
+                        }
+                        this.addToQueue({ text: state.val.toString(), targets: [output] }).catch(e =>
+                            this.log.error(`Cannot add to queue ${e.toString()}`),
+                        );
                     } else if (id === `${this.namespace}.tts.text`) {
                         if (typeof state.val !== 'string') {
                             if (state.val === null || state.val === undefined) {
@@ -425,6 +462,61 @@ export class SayItAdapter extends Adapter {
             return `openrouter;${this.config.openrouterModel};${this.config.openrouterVoice};${this.config.openrouterInstructions};${this.config.openrouterSpeed}`;
         }
         return this.config.engine;
+    }
+
+    /**
+     * The default volume of the outputs (state "tts.volume") was changed: it sets the volume of the host too,
+     * if the host is one of the outputs
+     *
+     * @param volume Volume in percent
+     */
+    async setVolume(volume: number): Promise<void> {
+        const host = this.outputs.find(o => isActive(o) && o.type === 'system');
+        if (host) {
+            await this.speech2device?.sayItSystemVolume(volume, host.systemPlayer);
+        }
+        if (this.options) {
+            this.options.sayLastVolume = volume;
+        }
+        await this.setStateAsync('tts.volume', volume, true);
+    }
+
+    /**
+     * Output type for the generation of a speech file without an output (synthesize, the test of the voice).
+     * The type does not change the generated file.
+     *
+     * @returns The type of the first output
+     */
+    private get speechType(): SayItAdapterConfig['type'] {
+        return this.outputs.find(isActive)?.type || this.outputs[0]?.type || 'system';
+    }
+
+    /**
+     * The volume of an output for a task: the one of the text or the message, the one of the output,
+     * the fixed one of the settings, or the state "tts.volume"
+     *
+     * @param output Output that plays the task
+     * @param volume Volume of the text or the message
+     * @param testOptions Options of the message
+     * @returns Volume in percent or undefined
+     */
+    async volumeOf(output: SayItOutput, volume?: number, testOptions?: TestOptions): Promise<number | undefined> {
+        if (volume !== undefined && volume !== null && !Number.isNaN(volume)) {
+            return volume;
+        }
+        for (const value of [output.volume, testOptions?.volume, this.config.volume]) {
+            const parsed = parseInt(value as string, 10);
+            if (!Number.isNaN(parsed)) {
+                return parsed;
+            }
+        }
+        try {
+            const state = await this.getStateAsync('tts.volume');
+            const parsed = parseInt(state?.val as string, 10);
+            return Number.isNaN(parsed) ? undefined : parsed;
+        } catch {
+            return undefined;
+        }
     }
 
     /**
@@ -569,7 +661,7 @@ export class SayItAdapter extends Adapter {
         try {
             for (const part of parts) {
                 const fileName = await this.text2speech.sayItGetSpeech({
-                    type: testOptions.type || this.config.type,
+                    type: testOptions.type || this.speechType,
                     text: part,
                     language: engine,
                     testOptions,
@@ -783,51 +875,56 @@ export class SayItAdapter extends Adapter {
     }
 
     /**
-     * The device of the output type of the settings that a catalog command names by "device" (ID or name) or "room"
+     * The device that a catalog command names by "device" (ID or name) or "room", among the devices of the output
+     * types of all outputs
      *
      * @param message Message of the command
-     * @returns The option of "say" with the device, nothing for the device of the settings, or an error
+     * @returns The output with the option of "say" for the device, nothing for all outputs, or an error
      */
     async findStandardDevice(
         message: Record<string, unknown>,
-    ): Promise<{ option?: keyof TestOptions; device?: OutputDevice } | StandardError> {
+    ): Promise<{ output?: SayItOutput; option?: keyof TestOptions; device?: OutputDevice } | StandardError> {
         const device = typeof message.device === 'string' ? message.device.trim() : '';
         const room = typeof message.room === 'string' ? message.room.trim() : '';
         if (!device && !room) {
             return {};
         }
-        const kind = DEVICE_KINDS[this.config.type];
-        if (!kind) {
+        // One output of each type: the device is chosen by the command, not by the output
+        const outputs = this.outputs.filter(
+            (o, i, all) => isActive(o) && DEVICE_KINDS[o.type] && all.findIndex(x => x.type === o.type) === i,
+        );
+        if (!outputs.length) {
             return {
-                error: `The output "${this.config.type}" of ${this.namespace} has no devices to choose from`,
+                error: `The outputs of ${this.namespace} have no devices to choose from`,
                 reason: 'NOT_SUPPORTED',
             };
         }
-        const devices = await this.readOutputDevices(kind);
+        // The devices with the output that plays on them
+        const devices: (OutputDevice & { output: SayItOutput })[] = [];
+        for (const output of outputs) {
+            const kind = DEVICE_KINDS[output.type] as DeviceKind;
+            if (device && kind.pattern.test(device)) {
+                // An ID of the right form is taken as it is, even if its object cannot be read
+                return { output, option: kind.option, device: { id: device, name: device } };
+            }
+            (await this.readOutputDevices(kind)).forEach(d => devices.push({ ...d, output }));
+        }
         let found: OutputDevice | StandardError;
         if (device) {
-            // An ID of the right form is taken as it is, even if its object cannot be read
-            found =
-                kind.pattern.test(device) && !devices.some(d => d.id === device)
-                    ? { id: device, name: device }
-                    : matchDevice(devices, device);
+            found = matchDevice(devices, device);
         } else {
             const rooms = await this.getForeignObjectsAsync('enum.rooms.*', 'enum');
             found = deviceInRoom(devices, Object.values(rooms || {}), room, this.lang);
         }
-        return 'error' in found ? found : { option: kind.option, device: found };
-    }
-
-    /**
-     * Name of the device that the output of the settings plays on, for the answers of the catalog commands
-     *
-     * @param device Device chosen by the command
-     * @returns Name of the device, or the output type
-     */
-    outputName(device?: OutputDevice): string {
-        const kind = DEVICE_KINDS[this.config.type];
-        const configured = kind ? (this.config as unknown as Record<string, unknown>)[kind.option] : undefined;
-        return device?.name || (typeof configured === 'string' && configured) || this.config.type;
+        if ('error' in found) {
+            return found;
+        }
+        const output = devices.find(d => d.id === found.id)?.output || outputs[0];
+        return {
+            output,
+            option: DEVICE_KINDS[output.type]?.option,
+            device: { id: found.id, name: found.name },
+        };
     }
 
     /**
@@ -838,9 +935,11 @@ export class SayItAdapter extends Adapter {
      * @param task.text Text to say or the file to play
      * @param task.engine Engine of the text
      * @param task.volume Volume in percent
-     * @param task.target Device of the output, if the command chose one
+     * @param task.target Device of an output, if the command chose one
+     * @param task.target.output The output with the device
      * @param task.target.option Option of "say" that selects the device
      * @param task.target.device The device
+     * @param task.targets The outputs, if the command chose no device
      * @param task.options More options of "say"
      * @param done Called when the task is finished (also if it was dropped)
      */
@@ -850,31 +949,38 @@ export class SayItAdapter extends Adapter {
             text: string;
             engine: EngineType;
             volume?: number;
-            target: { option?: keyof TestOptions; device?: OutputDevice };
+            target: { output?: SayItOutput; option?: keyof TestOptions; device?: OutputDevice };
+            targets: SayItOutput[];
             options?: Partial<TestOptions>;
         },
         done?: () => void,
     ): Promise<void> {
         let answered = false;
-        const devices = [this.outputName(task.target.device)];
+        // A chosen device is named by its name, otherwise the outputs that played
+        const device = task.target.device?.name;
         const testOptions: TestOptions = {
-            type: this.config.type,
             engine: task.engine,
             ...task.options,
             // The cache can be used, if only the output (device, volume, ...) is chosen and not the voice
             useCache: !VOICE_OPTIONS.some(option => task.options?.[option] !== undefined),
-            callback: (error?: string): void => {
-                answered = true;
-                done?.();
-                if (obj.callback) {
-                    this.sendTo(obj.from, obj.command, error ? { error } : { ok: true, devices }, obj.callback);
-                }
-            },
+        } as TestOptions;
+        testOptions.callback = (error?: string, played?: string[]): void => {
+            answered = true;
+            done?.();
+            if (obj.callback) {
+                this.sendTo(
+                    obj.from,
+                    obj.command,
+                    error ? { error } : { ok: true, devices: device ? [device] : played || [] },
+                    obj.callback,
+                );
+            }
         };
         if (task.target.option && task.target.device) {
             (testOptions as Record<string, unknown>)[task.target.option] = task.target.device.id;
         }
-        await this.addToQueue({ text: task.text, language: task.engine, volume: task.volume, testOptions });
+        const targets = task.target.output ? [task.target.output] : task.targets;
+        await this.addToQueue({ text: task.text, language: task.engine, volume: task.volume, testOptions, targets });
         // The same text within 0.5 s is said only once: the second one is dropped, but it gets an answer too
         if (!answered && !this.tasks.some(t => t.testOptions === testOptions)) {
             testOptions.callback?.();
@@ -913,11 +1019,24 @@ export class SayItAdapter extends Adapter {
             }
             return;
         }
+        const targets = routeOutputs(this.outputs);
+        if (!target.output && !targets.length) {
+            if (obj.callback) {
+                this.sendTo(
+                    obj.from,
+                    obj.command,
+                    { error: `${this.namespace} has no active output`, reason: 'NOT_READY' },
+                    obj.callback,
+                );
+            }
+            return;
+        }
         await this.queueStandard(obj, {
             text: request.text,
             engine: voice.engine,
             volume: request.volume,
             target,
+            targets,
             options: voice.voice,
         });
     }
@@ -934,9 +1053,6 @@ export class SayItAdapter extends Adapter {
                 this.sendTo(obj.from, obj.command, result, obj.callback);
             }
         };
-        if (this.config.type === 'alexa') {
-            return answer({ error: 'Alexa cannot play sound files', reason: 'NOT_SUPPORTED' });
-        }
         const source = soundSource(message);
         if ('error' in source) {
             return answer(source);
@@ -948,6 +1064,11 @@ export class SayItAdapter extends Adapter {
         const target = await this.findStandardDevice(message);
         if ('error' in target) {
             return answer(target);
+        }
+        // Alexa speaks only texts, so it cannot play a sound
+        const targets = (target.output ? [target.output] : routeOutputs(this.outputs)).filter(o => o.type !== 'alexa');
+        if (!targets.length) {
+            return answer({ error: 'Alexa cannot play sound files', reason: 'NOT_SUPPORTED' });
         }
 
         let file: string;
@@ -993,6 +1114,7 @@ export class SayItAdapter extends Adapter {
                 engine: this.config.engine || 'en',
                 volume,
                 target,
+                targets,
                 // A sound gets no announcement gong in front of it
                 options: { announce: '' },
             },
@@ -1046,7 +1168,7 @@ export class SayItAdapter extends Adapter {
             const maxLength = Text2Speech.getMaxTextLength(voice.engine);
             const parts = maxLength ? Text2Speech.splitText(text, maxLength) : [text];
             const testOptions: TestOptions = {
-                type: this.config.type,
+                type: this.speechType,
                 engine: voice.engine,
                 ...voice.voice,
                 useCache: !voice.voice,
@@ -1054,7 +1176,7 @@ export class SayItAdapter extends Adapter {
             const audio: Buffer[] = [];
             for (const part of parts) {
                 const fileName = await this.text2speech.sayItGetSpeech({
-                    type: this.config.type,
+                    type: this.speechType,
                     text: part,
                     language: voice.engine,
                     testOptions,
@@ -1111,8 +1233,9 @@ export class SayItAdapter extends Adapter {
             const chromecastDevice = obj.message?.chromecastDevice as string;
 
             if (text) {
+                let testOptions: TestOptions;
                 if (obj.callback) {
-                    const testOptions: TestOptions = { ...obj.message };
+                    testOptions = { ...obj.message } as TestOptions;
                     // Which credential carries the keys is a matter of the settings, not of a message
                     delete testOptions.openrouterCredentialType;
                     delete testOptions.openrouterCredentialId;
@@ -1123,40 +1246,47 @@ export class SayItAdapter extends Adapter {
                     testOptions.callback = (error?: string): void => {
                         this.sendTo(obj.from, obj.command, { error, result: error ? undefined : 'Ok' }, obj.callback);
                     };
-                    this.addToQueue({ text, language, volume, testOptions }).catch(e =>
-                        this.log.error(`Cannot add to queue ${e}`),
-                    );
                 } else {
-                    this.addToQueue({
-                        text,
-                        language,
-                        volume,
-                        testOptions: {
-                            engine: language,
-                            type: this.config.type,
-                            browserVis,
-                            sonosDevice,
-                            heosDevice,
-                            squeezeboxDevice,
-                            wiimDevice,
-                            assistantDevice,
-                            bluetoothPlayerDevice,
-                            alexaDevice,
-                            alexaCommand,
-                            boseInstance,
-                            kodiInstance,
-                            asteriskInstance,
-                            asteriskTelnr,
-                            asteriskCallerId,
-                            fullyDevice,
-                            mpdInstance,
-                            browserInstance,
-                            chromecastDevice,
-                            // Only the output is selected here, so the cached files could be used
-                            useCache: true,
-                        },
-                    }).catch(e => this.log.error(`Cannot add to queue ${e.toString()}`));
+                    testOptions = {
+                        engine: language,
+                        browserVis,
+                        sonosDevice,
+                        heosDevice,
+                        squeezeboxDevice,
+                        wiimDevice,
+                        assistantDevice,
+                        bluetoothPlayerDevice,
+                        alexaDevice,
+                        alexaCommand,
+                        boseInstance,
+                        kodiInstance,
+                        asteriskInstance,
+                        asteriskTelnr,
+                        asteriskCallerId,
+                        fullyDevice,
+                        mpdInstance,
+                        browserInstance,
+                        chromecastDevice,
+                        // Only the output is selected here, so the cached files could be used
+                        useCache: true,
+                    } as TestOptions;
                 }
+                // A message with "type" plays on an output of its own (like the test button did before).
+                // Otherwise, an option like "fullyDevice" chooses the output of that type, else all outputs play.
+                const targets =
+                    obj.callback && testOptions.type
+                        ? [messageOutput(this.outputs, testOptions)]
+                        : routeOutputs(this.outputs, testOptions);
+                if (!targets.length) {
+                    this.log.warn(`Cannot say "${text}": ${this.namespace} has no active output`);
+                    if (obj.callback) {
+                        this.sendTo(obj.from, obj.command, { error: 'No active output' }, obj.callback);
+                    }
+                    return;
+                }
+                this.addToQueue({ text, language, volume, testOptions, targets }).catch(e =>
+                    this.log.error(`Cannot add to queue ${e}`),
+                );
             } else {
                 this.sendTo(obj.from, obj.command, { error: 'No text' }, obj.callback);
             }
@@ -1391,14 +1521,16 @@ export class SayItAdapter extends Adapter {
         } else if (obj.callback && obj.command === 'test') {
             const engine = (obj.message?.engine as EngineType) || this.config.engine || 'en';
             const text = `${this.getHelloText(engine, obj.message as TestOptions)} ${this.helloCounter++}`;
-            const testOptions = { ...obj.message };
+            const testOptions = { ...obj.message } as TestOptions;
             if (obj.callback) {
                 testOptions.callback = (error?: string): void => {
                     this.sendTo(obj.from, obj.command, { error, result: error ? undefined : 'Ok' }, obj.callback);
                 };
             }
+            // The test button of an output sends the settings of that output (maybe not saved yet)
+            const targets = testOptions.type ? [messageOutput(this.outputs, testOptions)] : routeOutputs(this.outputs);
 
-            this.addToQueue({ text, testOptions }).catch(e => this.log.error(`Cannot add to queue ${e}`));
+            this.addToQueue({ text, testOptions, targets }).catch(e => this.log.error(`Cannot add to queue ${e}`));
         } else if (obj.callback && obj.command === 'testGenerate') {
             this.testGenerate(obj).catch(e => {
                 this.log.error(`Cannot generate the test text: ${e}`);
@@ -1474,7 +1606,12 @@ export class SayItAdapter extends Adapter {
      * @param onlyCache If true, the mp3 file will only be generated and cached, but not played
      */
     addToQueue = async (
-        props: Omit<SayItProps, 'type' | 'language'> & { type?: SayItAdapterConfig['type']; language?: EngineType },
+        props: Omit<SayItProps, 'type' | 'language'> & {
+            type?: SayItAdapterConfig['type'];
+            language?: EngineType;
+            /** The outputs to play on. Default: the outputs that the options choose, or all */
+            targets?: SayItOutput[];
+        },
         onlyCache?: boolean,
     ): Promise<void> => {
         // Extract language and volume from "en;volume;Text to say"
@@ -1514,9 +1651,16 @@ export class SayItAdapter extends Adapter {
             // Otherwise, the semicolons belong to the text and it stays unchanged
         }
 
+        const targets = props.targets || routeOutputs(this.outputs, props.testOptions);
+        if (props.volume !== undefined && Number.isNaN(props.volume)) {
+            props.volume = undefined;
+        }
+
         // Workaround for double text
-        // find all similar texts with interval less than 500 ms
-        const combined = [props.text, props.language || '', props.volume || ''].filter(t => t).join(';');
+        // find all similar texts with interval less than 500 ms (the same text for other outputs is not a double)
+        const combined = [props.text, props.language || '', props.volume ?? '', targets.map(o => o.id).join(',')]
+            .filter(t => t !== '')
+            .join(';');
         if (this.tasks.find(task => task.combined === combined && Date.now() - task.ts < 500)) {
             // ignore it
             return;
@@ -1524,34 +1668,7 @@ export class SayItAdapter extends Adapter {
 
         const highPriority = props.text.startsWith('!');
 
-        // Volume 0 is a valid value, so only take over the configured volume if nothing was given
-        if (props.volume === undefined || Number.isNaN(props.volume)) {
-            props.volume = parseInt(this.config.volume as string, 10);
-        }
-        if (Number.isNaN(props.volume)) {
-            props.volume = undefined;
-        }
-        if (props.volume === undefined) {
-            try {
-                const state = await this.getStateAsync('tts.volume');
-                if (state?.val !== undefined && state?.val !== null) {
-                    const volume = parseInt(state.val as string, 10);
-                    props.volume = Number.isNaN(volume) ? undefined : volume;
-                }
-            } catch {
-                // ignore
-            }
-        }
-
-        let announce = props.testOptions?.announce !== undefined ? props.testOptions.announce : this.config.announce;
-        const annoTimeout =
-            parseInt(
-                props.testOptions?.annoTimeout !== undefined
-                    ? (props.testOptions.annoTimeout as string)
-                    : (this.config.annoTimeout as string),
-                10,
-            ) || 15;
-
+        // The volume stays empty, if the text or the message gives none: then every output plays with its own volume
         const task: SayTask = {
             text: props.text,
             language: props.language || (props.testOptions && props.testOptions.engine) || this.config.engine,
@@ -1560,43 +1677,50 @@ export class SayItAdapter extends Adapter {
             ts: Date.now(),
             combined,
             testOptions: props.testOptions,
+            targets,
         };
 
-        // If more time than annoTimeout seconds till last text, add announcement.
+        // If more time than annoTimeout seconds has passed since the last text of an output, it plays its
+        // announcement first. A message can bring its own announcement (like the test button of an output).
         // Alexa cannot play files, it has its own chime with the command "announcement".
         // With asterisk every file is a separate phone call, so the announcement would be an own call.
-        const outputType = props.testOptions?.type || this.config.type;
-        if (
-            !onlyCache &&
-            announce &&
-            outputType !== 'alexa' &&
-            outputType !== 'asterisk' &&
-            !this.tasks.length &&
-            (!this.lastSay || Date.now() - this.lastSay > annoTimeout * 1000)
-        ) {
-            if (props.testOptions) {
-                // The announcement file must be extracted to the disk first. This changes testOptions.announce
-                await this.prepareAnnounceFiles(props.testOptions);
-                announce = props.testOptions.announce !== undefined ? props.testOptions.announce : this.config.announce;
+        const gongs: Record<string, { file: string; volume: number }> = {};
+        if (!onlyCache && !this.tasks.length) {
+            const options = props.testOptions;
+            if (options?.announce) {
+                // The announcement file must be extracted to the disk first. This changes options.announce
+                await this.prepareAnnounceFiles(options);
             }
-            const annoVolumeInPercent = parseInt(
-                props.testOptions?.annoVolume !== undefined
-                    ? (props.testOptions.annoVolume as string)
-                    : (this.config.annoVolume as string),
-                10,
-            );
+            for (const output of targets) {
+                const file = options?.announce !== undefined ? options.announce : output.announce;
+                if (!file || output.type === 'alexa' || output.type === 'asterisk') {
+                    continue;
+                }
+                const annoTimeout = parseInt(String(options?.annoTimeout ?? output.annoTimeout), 10) || 15;
+                const lastSay = this.lastSays[output.id || output.type];
+                if (lastSay && Date.now() - lastSay <= annoTimeout * 1000) {
+                    continue;
+                }
+                gongs[output.id || output.type] = {
+                    file,
+                    // The announcement is played with this part (percent) of the volume of the text
+                    volume: parseInt(String(options?.annoVolume ?? output.annoVolume), 10) || 50,
+                };
+            }
+        }
 
-            // We take the percent from actual volume
-            const annoVolume = Math.round(((props.volume || 70) / 100) * (annoVolumeInPercent || 50));
+        if (Object.keys(gongs).length) {
             // place as first the announcement mp3
             this.tasks.push({
-                combined: [announce, task.language, annoVolume].filter(t => t).join(';'),
-                text: announce,
+                combined: ['announce', ...Object.keys(gongs)].join(';'),
+                text: Object.values(gongs)[0].file,
                 language: task.language,
-                volume: annoVolume,
+                volume: props.volume,
                 ts: task.ts,
                 // The caller (e.g. the test button) is informed after the text, not after the announcement
                 testOptions: props.testOptions ? { ...props.testOptions, callback: undefined } : undefined,
+                targets: targets.filter(o => gongs[o.id || o.type]),
+                gongs,
             });
             // and then text
             this.tasks.push(task);
@@ -1654,8 +1778,8 @@ export class SayItAdapter extends Adapter {
     };
 
     /**
-     * Process the first task of the queue: generate the mp3 file if required and play it on the configured device.
-     * As soon as the task is done, the next task will be scheduled.
+     * Process the first task of the queue: generate the mp3 file if required (once for all outputs) and play it on
+     * the outputs of the task at the same time. As soon as all outputs are done, the next task will be scheduled.
      */
     async processTasks(): Promise<void> {
         if (this.processing || !this.tasks.length) {
@@ -1664,44 +1788,32 @@ export class SayItAdapter extends Adapter {
         this.processing = true;
 
         let error: string | undefined;
-        let duration = 0;
+        let played: string[] = [];
+        let waitMs = 0;
 
         try {
-            const { onlyCache, testOptions } = this.tasks[0];
-            let { text, language, volume } = this.tasks[0];
+            const { onlyCache, testOptions, targets, gongs, volume } = this.tasks[0];
+            let { text, language } = this.tasks[0];
 
             if (text[0] === '!') {
                 text = text.substring(1);
             }
-            const type = testOptions?.type || this.config.type;
-            if (!sayitOptions[type]) {
-                throw new Error(`Unknown play type: ${type as string}`);
-            }
-
-            if (volume === undefined || volume === null) {
-                try {
-                    const state = await this.getStateAsync('tts.volume');
-                    if (state?.val !== undefined && state?.val !== null) {
-                        volume = parseInt(state.val as string, 10);
-                    }
-                } catch {
-                    // ignore
+            const outputs = targets.filter(output => {
+                if (sayitOptions[output.type]) {
+                    return true;
                 }
-            }
-
-            if (volume === undefined || Number.isNaN(volume)) {
-                volume = parseInt((testOptions?.volume as string) || (this.config.volume as string), 10);
-            }
-            if (Number.isNaN(volume)) {
-                volume = undefined;
-            }
+                this.log.error(`Unknown play type: ${output.type as string}`);
+                return false;
+            });
 
             let fileName: string | undefined;
             // A test of the voice settings must not use the cache. The "say" command uses it, if possible.
             const isTest = !!testOptions && !testOptions.useCache;
 
-            // find out if say.mp3 must be generated
-            const isGenerate = !Speech2Device.isPlayFile(text) && sayitOptions[type].mp3Required;
+            // find out if say.mp3 must be generated: if one of the outputs plays files (and not the announcement)
+            const speechOutput = gongs ? undefined : outputs.find(output => sayitOptions[output.type].mp3Required);
+            const type = speechOutput?.type || this.speechType;
+            const isGenerate = !!speechOutput && !Speech2Device.isPlayFile(text);
 
             language ||= (testOptions && testOptions.engine) || this.config.engine;
 
@@ -1779,6 +1891,8 @@ export class SayItAdapter extends Adapter {
                                     language,
                                     volume,
                                     testOptions,
+                                    // The rest of a long text is queued again for the same outputs
+                                    targets,
                                 });
                                 // Only the content of MP3FILE could be reused for the next identical text,
                                 // but not if it was generated with the voice settings of a test
@@ -1796,38 +1910,50 @@ export class SayItAdapter extends Adapter {
                 }
             }
 
-            const props: SayItDeviceProps = { type, text, language, volume, testOptions, duration: 0 };
-
-            if (!onlyCache && text.length) {
-                await this.setStateAsync('tts.playing', true, true);
-                try {
-                    // play file
-                    if (fileName && this.text2speech && this.speech2device) {
-                        props.duration = (await this.text2speech.getDuration(fileName)) || 0;
-                        props.fileName = fileName;
-                        if (!(await this.speech2device.playFile(props))) {
-                            // e.g. no device selected: the caller (like the test button) must not get "ok"
-                            error = this.speech2device.lastFailure || 'The file was not played';
+            if (!onlyCache && text.length && this.speech2device) {
+                if (!outputs.length) {
+                    error = 'No output to play on';
+                } else {
+                    await this.setStateAsync('tts.playing', true, true);
+                    try {
+                        const speechDuration =
+                            fileName && this.text2speech ? (await this.text2speech.getDuration(fileName)) || 0 : 0;
+                        // Shared by all outputs, so the file is uploaded once
+                        const uploads = new Map<string, Promise<UploadResult>>();
+                        const results = await Promise.all(
+                            outputs.map(output =>
+                                this.playOn(output, {
+                                    text,
+                                    language,
+                                    volume,
+                                    testOptions,
+                                    fileName,
+                                    speechDuration,
+                                    speechError: error,
+                                    gong: gongs?.[output.id || output.type],
+                                    uploads,
+                                }),
+                            ),
+                        );
+                        played = results.filter(result => result.ok).map(result => result.name);
+                        if (!played.length) {
+                            error ||=
+                                results
+                                    .map(result =>
+                                        outputs.length > 1 ? `${result.name}: ${result.failure}` : result.failure,
+                                    )
+                                    .join('; ') || 'The file was not played';
+                        } else {
+                            // Played on at least one output: the others are only logged
+                            error = undefined;
                         }
-                    } else if (!isGenerate && this.speech2device) {
-                        if (Speech2Device.isPlayFile(text) && this.text2speech) {
-                            props.duration = (await this.text2speech.getDuration(text)) || 0;
-                        }
-
-                        if (!(await this.speech2device.playFile(props))) {
-                            error = this.speech2device.lastFailure || 'The file was not played';
-                        }
+                        // The next task starts when the last output is done with this one
+                        waitMs = Math.max(0, ...results.map(result => result.end - Date.now()));
+                    } finally {
+                        await this.setStateAsync('tts.playing', false, true);
                     }
-                    this.lastSay = Date.now();
-                } catch (e) {
-                    error = `Cannot play file: ${e}`;
-                    this.log.error(error);
-                } finally {
-                    await this.setStateAsync('tts.playing', false, true);
                 }
             }
-
-            duration = props.duration;
         } catch (e) {
             error = `Cannot process task: ${e}`;
             this.log.error(error);
@@ -1836,22 +1962,100 @@ export class SayItAdapter extends Adapter {
         // Remove the processed task from the queue and inform the caller
         const task = this.tasks.shift();
         if (task?.testOptions?.callback) {
-            task.testOptions.callback(error);
+            task.testOptions.callback(error, played);
             task.testOptions.callback = undefined;
         }
 
         if (this.tasks.length) {
-            this.timeoutRunning = this.setTimeout(
-                () => {
-                    this.timeoutRunning = null;
-                    this.processing = false;
-                    this.processTasks().catch(e => this.log.error(`Cannot process tasks: ${e.toString()}`));
-                },
-                100 + duration * 1000,
-            );
+            this.timeoutRunning = this.setTimeout(() => {
+                this.timeoutRunning = null;
+                this.processing = false;
+                this.processTasks().catch(e => this.log.error(`Cannot process tasks: ${e.toString()}`));
+            }, 100 + waitMs);
         } else {
             this.processing = false;
         }
+    }
+
+    /**
+     * Play a task on one output
+     *
+     * @param output The output
+     * @param task The task
+     * @param task.text Text to say or the file to play
+     * @param task.language Engine of the text
+     * @param task.volume Volume of the text or the message, if any
+     * @param task.testOptions Options of the message
+     * @param task.fileName The generated (or cached) speech file, if the text was generated
+     * @param task.speechDuration Duration of the speech file in seconds
+     * @param task.speechError Why the speech file could not be generated
+     * @param task.gong The announcement of this output, if the task is the announcement
+     * @param task.gong.file The announcement file on the disk
+     * @param task.gong.volume Volume of the announcement in percent of the volume of the text
+     * @param task.uploads The uploads shared by all outputs of the task
+     * @returns If the output played it, and when it is done
+     */
+    async playOn(
+        output: SayItOutput,
+        task: {
+            text: string;
+            language: EngineType;
+            volume?: number;
+            testOptions?: TestOptions;
+            fileName?: string;
+            speechDuration: number;
+            speechError?: string;
+            gong?: { file: string; volume: number };
+            uploads: Map<string, Promise<UploadResult>>;
+        },
+    ): Promise<PlayResult> {
+        const name = output.name || output.id || output.type;
+        const text = task.gong ? task.gong.file : task.text;
+        // Alexa, Windows and MediaPlayer24 speak the text themselves, the others play the generated file
+        const needsFile = sayitOptions[output.type].mp3Required && !Speech2Device.isPlayFile(text);
+        if (needsFile && !task.fileName) {
+            return { name, ok: false, failure: task.speechError || 'No speech file was generated', end: Date.now() };
+        }
+
+        let volume = await this.volumeOf(output, task.volume, task.testOptions);
+        if (task.gong) {
+            // We take the percent from actual volume
+            volume = Math.round(((volume || 70) / 100) * task.gong.volume);
+        }
+        const props: SayItDeviceProps = {
+            type: output.type,
+            text,
+            language: task.language,
+            volume,
+            testOptions: task.testOptions,
+            // The output "system" recognizes its announcement by the name of the file
+            output: task.gong ? { ...output, announce: task.gong.file } : output,
+            duration: 0,
+            uploads: task.uploads,
+        };
+        if (needsFile) {
+            props.fileName = task.fileName;
+            props.duration = task.speechDuration;
+        } else if (Speech2Device.isPlayFile(text) && this.text2speech) {
+            props.duration = (await this.text2speech.getDuration(text)) || 0;
+        }
+
+        let ok = false;
+        try {
+            ok = !!(await this.speech2device?.playFile(props));
+        } catch (e) {
+            props.failure = `Cannot play file: ${e}`;
+            this.log.error(this.outputs.length > 1 ? `${name}: ${props.failure}` : props.failure);
+        }
+        this.lastSays[output.id || output.type] = Date.now();
+
+        return {
+            name,
+            ok,
+            // e.g. no device selected: the caller (like the test button) must not get "ok"
+            failure: ok ? undefined : props.failure || 'The file was not played',
+            end: Date.now() + (props.duration || 0) * 1000,
+        };
     }
 
     /**
@@ -2087,6 +2291,24 @@ export class SayItAdapter extends Adapter {
         }
         this.config.browserVis = this.config.browserVis.toString() as '' | '1' | '2' | 'aura';
 
+        if (!this.config.outputsConverted) {
+            // Up to version 5.9.0 an instance had one output. It becomes the first entry of the outputs. The old
+            // attributes stay, so an older version still works after a downgrade (with the settings of this moment).
+            // If the outputs were already set up in the dialog (the instance was not running), they stay as they are.
+            const configObj = await this.getForeignObjectAsync(`system.adapter.${this.namespace}`);
+            if (!configObj) {
+                throw new Error('Cannot get instance config object');
+            }
+            if (!Array.isArray(configObj.native.outputs) || !configObj.native.outputs.length) {
+                configObj.native.outputs = [convertOutput(configObj.native as SayItAdapterConfig)];
+                this.log.info(`The output "${this.config.type}" was converted into the first entry of the outputs`);
+            }
+            configObj.native.outputsConverted = true;
+            await this.setForeignObjectAsync(configObj._id, configObj);
+            // wait for restart
+            return;
+        }
+
         const systemConfig = await this.getForeignObjectAsync('system.config');
         this.lang = systemConfig?.common?.language || 'de';
         this.config.engine ||= (this.lang as EngineType) || 'de';
@@ -2100,7 +2322,15 @@ export class SayItAdapter extends Adapter {
         this.MP3FILE = normalize(join(this.dataDir, `${this.namespace}.say.${this.fileExt}`));
         this.outFileExt = this.fileExt;
 
-        await this.prepareAnnounceFiles(this.config);
+        // The outputs get the IDs of their states, and their announcement files are extracted to the disk
+        this.outputs = withIds(Array.isArray(this.config.outputs) ? this.config.outputs : [], this.FORBIDDEN_CHARS);
+        for (const output of this.outputs) {
+            output.browserVis = (output.browserVis ?? '').toString() as '' | '1' | '2' | 'aura';
+            await this.prepareAnnounceFiles(output);
+        }
+        if (!this.outputs.some(isActive)) {
+            this.log.warn('No output is active: texts are not played anywhere. Add one in the tab "Outputs"');
+        }
 
         // If cache enabled
         if (this.config.cache) {
@@ -2163,20 +2393,8 @@ export class SayItAdapter extends Adapter {
         // initialize tts.text
         await this.setStateAsync('tts.playing', false, true);
 
-        // calculate weblink for devices that require it
-        if (
-            this.config.type === 'sonos' ||
-            this.config.type === 'heos' ||
-            this.config.type === 'squeezebox' ||
-            this.config.type === 'wiim' ||
-            this.config.type === 'assistant' ||
-            this.config.type === 'bose' ||
-            this.config.type === 'kodi' ||
-            this.config.type === 'fully' ||
-            this.config.type === 'chromecast' ||
-            this.config.type === 'mpd' ||
-            this.config.type === 'googleHome'
-        ) {
+        // calculate weblink for devices that require it (one web server for all outputs)
+        if (this.outputs.some(output => isActive(output) && WEB_SERVER_TYPES.includes(output.type))) {
             const obj = await this.getForeignObjectAsync(`system.adapter.${this.config.webInstance}`);
             this.webLink = this.getWebLink(
                 obj as ioBroker.InstanceObject,
@@ -2208,6 +2426,7 @@ export class SayItAdapter extends Adapter {
             isCached: this.isCached,
             MP3FILE: this.MP3FILE,
             sayLastVolume: 70,
+            singleOutput: this.outputs.filter(isActive).length <= 1,
             webLink: this.webLink,
             getWebLink: this.getWebLink,
         };
@@ -2236,13 +2455,64 @@ export class SayItAdapter extends Adapter {
             await this.setStateAsync('tts.volume', volume, true);
         }
 
-        if (this.config.type !== 'system') {
-            this.options.sayLastVolume = volume;
-        } else {
-            await this.speech2device?.sayItSystemVolume(volume);
+        this.options.sayLastVolume = volume;
+        const host = this.outputs.find(output => isActive(output) && output.type === 'system');
+        if (host) {
+            await this.speech2device?.sayItSystemVolume(volume, host.systemPlayer);
         }
 
+        await this.createOutputStates();
+
         await this.subscribeStatesAsync('*');
+    }
+
+    /**
+     * Create the states "outputs.<id>.text" of the active outputs, which play a text only on that output,
+     * and delete the states of the outputs that were removed, renamed or switched off
+     */
+    async createOutputStates(): Promise<void> {
+        const active = this.outputs.filter(isActive);
+        if (active.length) {
+            await this.setObjectNotExistsAsync('outputs', {
+                type: 'folder',
+                common: { name: 'Outputs' },
+                native: {},
+            });
+        }
+        for (const output of active) {
+            await this.extendObjectAsync(`outputs.${output.id}`, {
+                type: 'channel',
+                common: { name: output.name || output.type, desc: output.type },
+                native: {},
+            });
+            await this.extendObjectAsync(`outputs.${output.id}.text`, {
+                type: 'state',
+                common: {
+                    name: `Text for ${output.name || output.type}`,
+                    desc: 'Writing a text says it only on this output (same prefixes as tts.text)',
+                    type: 'string',
+                    role: 'media.tts',
+                    read: true,
+                    write: true,
+                    def: '',
+                },
+                native: {},
+            });
+        }
+        const channels = await this.getObjectViewAsync('system', 'channel', {
+            startkey: `${this.namespace}.outputs.`,
+            endkey: `${this.namespace}.outputs.香`,
+        });
+        for (const row of channels?.rows || []) {
+            const id = row.id.substring(`${this.namespace}.outputs.`.length);
+            if (!id.includes('.') && !active.some(output => output.id === id)) {
+                this.log.info(`Delete the states of the output "${id}", which is not active anymore`);
+                await this.delObjectAsync(row.id, { recursive: true });
+            }
+        }
+        if (!active.length && (await this.getObjectAsync('outputs'))) {
+            await this.delObjectAsync('outputs', { recursive: true });
+        }
     }
 
     /**

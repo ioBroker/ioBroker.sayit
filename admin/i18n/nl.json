@@ -129,5 +129,14 @@
     "Folder ID": "Map-ID",
     "Test": "Test",
     "Announce duration": "Duur van de aankondiging",
-    "announce_help": "Geluid vóór de tekst, bijv. een gong. ▶ speelt het gekozen bestand af in de browser"
+    "announce_help": "Geluid vóór de tekst, bijv. een gong. ▶ speelt het gekozen bestand af in de browser",
+    "Outputs": "Uitvoer",
+    "Name": "Naam",
+    "Active": "Actief",
+    "Plays the texts for all": "Speelt de teksten voor alle",
+    "playAll_help": "Uit: alleen de teksten van de eigen state outputs.<name>.text",
+    "output_name_help": "De state outputs.<name>.text speelt alleen op deze uitvoer",
+    "Volume": "Volume",
+    "output_volume_help": "in %. Leeg: het volume van de tekst of van tts.volume",
+    "outputs_info": "Een tekst wordt tegelijk op alle actieve uitvoeren gespeeld, met dezelfde stem. De state outputs.<name>.text van een uitvoer speelt een tekst alleen daar."
 }

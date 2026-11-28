@@ -129,5 +129,14 @@
     "Folder ID": "ID da pasta",
     "Test": "Teste",
     "Announce duration": "Duração do anúncio",
-    "announce_help": "Som antes do texto, por exemplo um gongo. ▶ reproduz o ficheiro selecionado no navegador"
+    "announce_help": "Som antes do texto, por exemplo um gongo. ▶ reproduz o ficheiro selecionado no navegador",
+    "Outputs": "Saídas",
+    "Name": "Nome",
+    "Active": "Ativo",
+    "Plays the texts for all": "Reproduz os textos para todos",
+    "playAll_help": "Desligado: apenas os textos do seu estado outputs.<name>.text",
+    "output_name_help": "O estado outputs.<name>.text reproduz apenas nesta saída",
+    "Volume": "Volume",
+    "output_volume_help": "em %. Vazio: o volume do texto ou de tts.volume",
+    "outputs_info": "Um texto é reproduzido em todas as saídas ativas ao mesmo tempo, com a mesma voz. O estado outputs.<name>.text de uma saída reproduz um texto apenas nela."
 }

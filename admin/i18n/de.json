@@ -129,5 +129,14 @@
     "Folder ID": "Ordner-ID",
     "Test": "Test",
     "Announce duration": "Dauer der Ansage",
-    "announce_help": "Ton vor dem Text, z. B. ein Gong. ▶ spielt die gewählte Datei im Browser ab"
+    "announce_help": "Ton vor dem Text, z. B. ein Gong. ▶ spielt die gewählte Datei im Browser ab",
+    "Outputs": "Ausgaben",
+    "Name": "Name",
+    "Active": "Aktiv",
+    "Plays the texts for all": "Spielt die Texte für alle",
+    "playAll_help": "Aus: nur die Texte seines States outputs.<name>.text",
+    "output_name_help": "Der State outputs.<name>.text spielt nur auf dieser Ausgabe",
+    "Volume": "Lautstärke",
+    "output_volume_help": "in %. Leer: die Lautstärke des Textes oder von tts.volume",
+    "outputs_info": "Ein Text wird auf allen aktiven Ausgaben gleichzeitig gespielt, mit derselben Stimme. Der State outputs.<name>.text einer Ausgabe spielt einen Text nur dort."
 }

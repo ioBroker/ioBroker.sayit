@@ -129,5 +129,14 @@
     "Folder ID": "ID de carpeta",
     "Test": "Prueba",
     "Announce duration": "Duración del anuncio",
-    "announce_help": "Sonido antes del texto, p. ej. un gong. ▶ reproduce el archivo seleccionado en el navegador"
+    "announce_help": "Sonido antes del texto, p. ej. un gong. ▶ reproduce el archivo seleccionado en el navegador",
+    "Outputs": "Salidas",
+    "Name": "Nombre",
+    "Active": "Activo",
+    "Plays the texts for all": "Reproduce los textos para todas",
+    "playAll_help": "Apagado: solo los textos de su estado outputs.<name>.text",
+    "output_name_help": "El estado outputs.<name>.text reproduce solo en esta salida",
+    "Volume": "Volumen",
+    "output_volume_help": "en %. Vacío: el volumen del texto o de tts.volume",
+    "outputs_info": "Un texto se reproduce a la vez en todas las salidas activas, con la misma voz. El estado outputs.<name>.text de una salida reproduce un texto solo en ella."
 }

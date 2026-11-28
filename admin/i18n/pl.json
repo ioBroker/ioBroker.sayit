@@ -129,5 +129,14 @@
     "Folder ID": "ID folderu",
     "Test": "Test",
     "Announce duration": "Czas trwania zapowiedzi",
-    "announce_help": "Dźwięk przed tekstem, np. gong. ▶ odtwarza wybrany plik w przeglądarce"
+    "announce_help": "Dźwięk przed tekstem, np. gong. ▶ odtwarza wybrany plik w przeglądarce",
+    "Outputs": "Wyjścia",
+    "Name": "Nazwa",
+    "Active": "Aktywne",
+    "Plays the texts for all": "Odtwarza teksty dla wszystkich",
+    "playAll_help": "Wył.: tylko teksty własnego stanu outputs.<name>.text",
+    "output_name_help": "Stan outputs.<name>.text odtwarza tylko na tym wyjściu",
+    "Volume": "Głośność",
+    "output_volume_help": "w %. Puste: głośność tekstu lub tts.volume",
+    "outputs_info": "Tekst jest odtwarzany jednocześnie na wszystkich aktywnych wyjściach, tym samym głosem. Stan outputs.<name>.text wyjścia odtwarza tekst tylko na nim."
 }

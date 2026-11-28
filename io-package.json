@@ -255,7 +255,9 @@
     "openrouterVoice": "",
     "openrouterInstructions": "",
     "openrouterSpeed": 1,
-    "convertedV1toV2": false
+    "convertedV1toV2": false,
+    "outputs": [],
+    "outputsConverted": false
   },
   "instanceObjects": [
     {

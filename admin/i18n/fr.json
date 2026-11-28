@@ -129,5 +129,14 @@
     "Folder ID": "ID du dossier",
     "Test": "Test",
     "Announce duration": "Durée de l'annonce",
-    "announce_help": "Son avant le texte, par ex. un gong. ▶ joue le fichier sélectionné dans le navigateur"
+    "announce_help": "Son avant le texte, par ex. un gong. ▶ joue le fichier sélectionné dans le navigateur",
+    "Outputs": "Sorties",
+    "Name": "Nom",
+    "Active": "Actif",
+    "Plays the texts for all": "Joue les textes pour toutes",
+    "playAll_help": "Désactivé : seulement les textes de son état outputs.<name>.text",
+    "output_name_help": "L'état outputs.<name>.text joue uniquement sur cette sortie",
+    "Volume": "Volume",
+    "output_volume_help": "en %. Vide : le volume du texte ou de tts.volume",
+    "outputs_info": "Un texte est joué en même temps sur toutes les sorties actives, avec la même voix. L'état outputs.<name>.text d'une sortie joue un texte uniquement sur celle-ci."
 }
