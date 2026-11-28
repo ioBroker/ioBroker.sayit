@@ -249,6 +249,9 @@ Changed type of top-level object to "meta" in order to comply with js-controller
 
 ### 0.0.1 (2015-02-06)
 * (bluefox) initial commit
+## 5.6.1 (2026-11-18)
+- (@GermanBluefox) Fixed: WiiM streamers use the state play_URL, as they do not support playPromptUrl (#537)
+
 ## 5.6.0 (2026-11-04)
 - (copilot) Adapter requires node.js >= 22.19.0 now
 - (@GermanBluefox) Fixed: the announcement sound was overwritten by the following text, so external players (e.g. Squeezebox) said the text twice (#527)

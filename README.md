@@ -389,7 +389,7 @@ to mp3. The models that deliver neither mp3 nor WAV are not offered. Enable the 
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
-### **WORK IN PROGRESS**
+### 5.10.0 (2026-11-28)
 - (@GermanBluefox) One instance plays a text on several outputs at the same time (e.g. Fully Kiosk tablet, browsers and Bluetooth speakers): the tab "Outputs" lists them, each with its own type, device, volume and announcement; only the voice and the cache are the same for all. The single output of the older versions becomes the first output
 - (@GermanBluefox) Every active output has the state `outputs.<name>.text`, which plays a text only on this output; an output can be excluded from the texts for all
 - (@GermanBluefox) `speak` and `playSound` find the device or the room among the devices of all outputs and answer with the outputs that played
@@ -413,9 +413,6 @@ to mp3. The models that deliver neither mp3 nor WAV are not offered. Enable the 
 
 ### 5.7.0 (2026-11-19)
 - (@GermanBluefox) Added the message "help": a description of all messages for AI agents (e.g. pi-agent), and common.supportedMessages.help
-
-### 5.6.1 (2026-11-18)
-- (@GermanBluefox) Fixed: WiiM streamers use the state play_URL, as they do not support playPromptUrl (#537)
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
