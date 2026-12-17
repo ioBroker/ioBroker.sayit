@@ -389,7 +389,7 @@ to mp3. The models that deliver neither mp3 nor WAV are not offered. Enable the 
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
-### **WORK IN PROGRESS**
+### 5.10.1 (2026-12-17)
 - (@GermanBluefox) Texts written to `tts.text`, `tts.cachetext` and `outputs.<name>.text` are confirmed with ack
 
 ### 5.10.0 (2026-11-28)
@@ -413,9 +413,6 @@ to mp3. The models that deliver neither mp3 nor WAV are not offered. Enable the 
 
 ### 5.7.1 (2026-11-21)
 - (@GermanBluefox) Corrected sonos browsing
-
-### 5.7.0 (2026-11-19)
-- (@GermanBluefox) Added the message "help": a description of all messages for AI agents (e.g. pi-agent), and common.supportedMessages.help
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
