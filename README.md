@@ -389,6 +389,9 @@ to mp3. The models that deliver neither mp3 nor WAV are not offered. Enable the 
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Texts written to `tts.text`, `tts.cachetext` and `outputs.<name>.text` are confirmed with ack
+
 ### 5.10.0 (2026-11-28)
 - (@GermanBluefox) One instance plays a text on several outputs at the same time (e.g. Fully Kiosk tablet, browsers and Bluetooth speakers): the tab "Outputs" lists them, each with its own type, device, volume and announcement; only the voice and the cache are the same for all. The single output of the older versions becomes the first output
 - (@GermanBluefox) Every active output has the state `outputs.<name>.text`, which plays a text only on this output; an output can be excluded from the texts for all

@@ -387,11 +387,11 @@ export class SayItAdapter extends Adapter {
                             return this.log.warn(`The output "${outputId}" is not active`);
                         }
                         if (state.val === null || state.val === undefined || state.val === '') {
-                            return;
+                            return this.confirm(id, state.val ?? '');
                         }
-                        this.addToQueue({ text: state.val.toString(), targets: [output] }).catch(e =>
-                            this.log.error(`Cannot add to queue ${e.toString()}`),
-                        );
+                        this.addToQueue({ text: state.val.toString(), targets: [output] })
+                            .then(() => this.confirm(id, state.val))
+                            .catch(e => this.log.error(`Cannot add to queue ${e.toString()}`));
                     } else if (id === `${this.namespace}.tts.text`) {
                         if (typeof state.val !== 'string') {
                             if (state.val === null || state.val === undefined) {
@@ -400,9 +400,9 @@ export class SayItAdapter extends Adapter {
                             state.val = state.val.toString();
                         }
 
-                        this.addToQueue({ text: state.val }).catch(e =>
-                            this.log.error(`Cannot add to queue ${e.toString()}`),
-                        );
+                        this.addToQueue({ text: state.val })
+                            .then(() => this.confirm(id, state.val))
+                            .catch(e => this.log.error(`Cannot add to queue ${e.toString()}`));
                     } else if (id === `${this.namespace}.tts.cachetext`) {
                         if (typeof state.val !== 'string') {
                             if (state.val === null || state.val === undefined) {
@@ -411,9 +411,9 @@ export class SayItAdapter extends Adapter {
                             state.val = state.val.toString();
                         }
 
-                        this.addToQueue({ text: state.val }, true).catch(e =>
-                            this.log.error(`Cannot add to queue ${e.toString()}`),
-                        );
+                        this.addToQueue({ text: state.val }, true)
+                            .then(() => this.confirm(id, state.val))
+                            .catch(e => this.log.error(`Cannot add to queue ${e.toString()}`));
                     }
                 }
             },
@@ -1595,6 +1595,17 @@ export class SayItAdapter extends Adapter {
             return parts;
         }
         return [...parts.slice(0, maxParts - 1), parts.slice(maxParts - 1).join(separator)];
+    }
+
+    /**
+     * Confirm a command with ack: the text is in the queue now. Without it, the state stays "not acknowledged"
+     * and admin reports it as a command that the adapter did not take
+     *
+     * @param id the full ID of the state
+     * @param val the value that was written
+     */
+    private confirm(id: string, val: ioBroker.StateValue): void {
+        this.setState(id, val, true).catch(e => this.log.warn(`Cannot confirm ${id}: ${e}`));
     }
 
     /**
