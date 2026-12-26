@@ -391,6 +391,7 @@ to mp3. The models that deliver neither mp3 nor WAV are not offered. Enable the 
 ## Changelog
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Fixed: outputs that need the web server (e.g. Assistant satellites) failed with `The id "system.adapter." is invalid` if no web instance was selected; the test button now reports what is missing
+- (@GermanBluefox) Packages were updated
 
 ### 5.10.1 (2026-12-17)
 - (@GermanBluefox) Texts written to `tts.text`, `tts.cachetext` and `outputs.<name>.text` are confirmed with ack
