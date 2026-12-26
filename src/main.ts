@@ -349,10 +349,11 @@ export class SayItAdapter extends Adapter {
         MP3FILE: string;
         outFileExt: string;
         webLink: string;
+        webLinkError?: string;
         sayLastVolume: number;
         singleOutput: boolean;
         getWebLink: (
-            instance: ioBroker.InstanceObject,
+            instance: ioBroker.InstanceObject | null | undefined,
             webServer: string,
             webInstance: `${string}.${number}`,
         ) => string;
@@ -2406,15 +2407,18 @@ export class SayItAdapter extends Adapter {
 
         // calculate weblink for devices that require it (one web server for all outputs)
         if (this.outputs.some(output => isActive(output) && WEB_SERVER_TYPES.includes(output.type))) {
-            const obj = await this.getForeignObjectAsync(`system.adapter.${this.config.webInstance}`);
+            // Without a selected instance the ID would be "system.adapter.", which js-controller rejects
+            const id = this.config.webInstance ? `system.adapter.${this.config.webInstance}` : '';
             this.webLink = this.getWebLink(
-                obj as ioBroker.InstanceObject,
+                id ? ((await this.getForeignObjectAsync(id)) as ioBroker.InstanceObject) : null,
                 this.config.webServer,
                 this.config.webInstance,
             );
 
             // update web link on changes
-            await this.subscribeForeignObjectsAsync(`system.adapter.${this.config.webInstance}`);
+            if (id) {
+                await this.subscribeForeignObjectsAsync(id);
+            }
         }
 
         // initialize tts.text
@@ -2527,41 +2531,60 @@ export class SayItAdapter extends Adapter {
     }
 
     /**
+     * Log why there is no link to the web server and keep the reason for the answer to the caller (e.g. test button)
+     *
+     * @param text The reason
+     * @returns Always an empty link
+     */
+    private noWebLink(text: string): '' {
+        this.log.error(text);
+        // The options do not exist yet, if the link is calculated by the start of the adapter
+        if (this.options) {
+            this.options.webLinkError = text;
+        }
+        return '';
+    }
+
+    /**
      * Build the URL of the web server, over which the generated mp3 file could be played by an external device
      *
-     * @param obj Instance object of the web adapter
+     * @param obj Instance object of the web adapter (null if no web instance is selected)
      * @param webServer IP address of the web server (used if the web adapter is bound to 0.0.0.0)
      * @param webInstance Name of the web instance, like "web.0"
      * @returns Link like "http://192.168.1.1:8082" or an empty string if the web server cannot be used
      */
-    getWebLink = (obj: ioBroker.InstanceObject, webServer: string, webInstance: `${string}.${number}`): string => {
-        if (!obj?.native) {
-            this.log.error(
-                `Cannot read information about "${webInstance || this.config.webInstance}". No web server is active`,
+    getWebLink = (
+        obj: ioBroker.InstanceObject | null | undefined,
+        webServer: string,
+        webInstance: `${string}.${number}`,
+    ): string => {
+        if (!webInstance) {
+            return this.noWebLink(
+                'No web instance selected. Please select "Web instance" and "Web server IP" in the tab "Outputs"',
             );
-            return '';
+        }
+
+        if (!obj?.native) {
+            return this.noWebLink(`Cannot read information about "${webInstance}". No web server is active`);
         }
 
         if (obj.native.auth) {
-            this.log.error(
+            return this.noWebLink(
                 `Cannot use server "${obj._id}" with authentication for sonos/heos/squeezebox/wiim/assistant/bose/kodi/fully/chromecast. Select other or create another one.`,
             );
-            return '';
         }
 
         let host: string;
         if (obj.native.bind === 'localhost' || obj.native.bind === '127.0.0.1') {
-            this.log.error(
+            return this.noWebLink(
                 `Selected web server "${obj._id}" is only on local device available. Select other or create another one.`,
             );
-            return '';
         } else if (obj.native.bind === '0.0.0.0') {
             host = webServer || this.config.webServer;
             if (!host) {
-                this.log.error(
+                return this.noWebLink(
                     `Web server "${obj._id}" is bound to all interfaces. Please define the IP address of the server in the configuration.`,
                 );
-                return '';
             }
         } else {
             host = obj.native.bind;

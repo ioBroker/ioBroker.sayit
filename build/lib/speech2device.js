@@ -378,17 +378,24 @@ class Speech2Device {
      * @returns Link like "http://192.168.1.1:8082" or an empty string if no web server is available
      */
     async #getWebLink(testOptions) {
-        if (testOptions) {
-            const webServer = testOptions.webServer || this.config.webServer;
-            const webInstance = testOptions.webInstance || this.config.webInstance;
-            if (!this.options.webLink ||
-                webServer !== this.config.webServer ||
-                webInstance !== this.config.webInstance) {
-                const obj = await this.adapter.getForeignObjectAsync(`system.adapter.${webInstance}`);
-                return this.options.getWebLink(obj, webServer, webInstance);
-            }
+        const webServer = testOptions?.webServer || this.config.webServer;
+        const webInstance = testOptions?.webInstance || this.config.webInstance;
+        if (this.options.webLink && webServer === this.config.webServer && webInstance === this.config.webInstance) {
+            return this.options.webLink;
         }
-        return this.options.webLink;
+        // Without a selected instance the ID would be "system.adapter.", which js-controller rejects with an exception
+        const obj = webInstance ? await this.adapter.getForeignObjectAsync(`system.adapter.${webInstance}`) : null;
+        return this.options.getWebLink(obj, webServer, webInstance);
+    }
+    /**
+     * Keep the reason, why there is no link to the web server, for the caller of playFile.
+     * It was already logged by getWebLink.
+     *
+     * @returns always false
+     */
+    #failWebLink() {
+        this.#setFailure(this.options.webLinkError || 'Web server is unavailable!');
+        return false;
     }
     /**
      * Play the file on a sonos device
@@ -413,7 +420,7 @@ class Speech2Device {
             this.adapter.sendTo('sonos', 'send', fileName);
         }
         else {
-            return this.#fail('Web server is unavailable!');
+            return this.#failWebLink();
         }
         return true;
     }
@@ -440,7 +447,7 @@ class Speech2Device {
             this.adapter.sendTo('heos', 'send', fileName);
         }
         else {
-            return this.#fail('Web server is unavailable!');
+            return this.#failWebLink();
         }
         return true;
     }
@@ -465,7 +472,7 @@ class Speech2Device {
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
         if (!webLink) {
-            return this.#fail('Web server is unavailable!');
+            return this.#failWebLink();
         }
         // The volume of the announcement is defined in the configuration of the squeezeboxrpc adapter
         const url = `${webLink}${result.fileInDB}`;
@@ -502,7 +509,7 @@ class Speech2Device {
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
         if (!webLink) {
-            return this.#fail('Web server is unavailable!');
+            return this.#failWebLink();
         }
         // The prompt is played with the actual volume of the streamer
         const url = `${webLink}${result.fileInDB}`;
@@ -533,7 +540,7 @@ class Speech2Device {
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
         if (!webLink) {
-            return this.#fail('Web server is unavailable!');
+            return this.#failWebLink();
         }
         // The assistant adapter downloads the file with ffmpeg and plays it with the volume of the satellite
         const url = `${webLink}${result.fileInDB}`;
@@ -718,7 +725,7 @@ class Speech2Device {
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
         if (!webLink) {
-            return this.#fail('Web server is unavailable!');
+            return this.#failWebLink();
         }
         // The file is played with the actual volume of Kodi
         const url = `${webLink}${result.fileInDB}`;
@@ -838,7 +845,7 @@ class Speech2Device {
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
         if (!webLink) {
-            return this.#fail('Web server is unavailable!');
+            return this.#failWebLink();
         }
         const url = `${webLink}${result.fileInDB}`;
         // The speaker validates the app key. Any non-empty key is accepted by the replacements of the Bose cloud.
@@ -899,7 +906,7 @@ class Speech2Device {
         const result = await this.#uploadToStates(props);
         const webLink = await this.#getWebLink(props.testOptions);
         if (!webLink) {
-            return this.#fail('Web server is unavailable!');
+            return this.#failWebLink();
         }
         if (props.volume) {
             // playSound uses the stream 3 (music) too
@@ -934,7 +941,7 @@ class Speech2Device {
             this.adapter.sendTo('mpd', 'say', fileName);
         }
         else {
-            return this.#fail('Web server is unavailable!');
+            return this.#failWebLink();
         }
         return true;
     }
@@ -1009,7 +1016,7 @@ class Speech2Device {
                 }, 500);
             });
         }
-        return this.#fail('Web server is unavailable!');
+        return webLink ? this.#fail('No chromecast device defined') : this.#failWebLink();
     }
     /**
      * Start the default media receiver on the google home device and play the given URL
@@ -1101,7 +1108,7 @@ class Speech2Device {
             await this.#sendToGoogleHome(googleHomeServer, url, props.volume);
         }
         else {
-            throw new Error('Web server is unavailable!');
+            return webLink ? this.#fail('No Google Home device defined') : this.#failWebLink();
         }
         return true;
     }

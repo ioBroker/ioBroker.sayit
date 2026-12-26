@@ -127,6 +127,40 @@ describe(`Test ${adapterShortName} adapter`, function () {
         );
     });
 
+    it(`Test ${adapterShortName} adapter: starts with an output for the web server, but without a web instance`, function (done) {
+        this.timeout(90000);
+        const check = counter =>
+            objects.getObject(`${adapterShortName}.0.outputs.satellites.text`, (err, obj) => {
+                if (obj) {
+                    done();
+                } else if (counter > 50) {
+                    done(new Error('The instance did not start without a web instance'));
+                } else {
+                    setTimeout(() => check(counter + 1), 1000);
+                }
+            });
+        setup.stopAdapter(() =>
+            objects.getObject(`system.adapter.${adapterShortName}.0`, (err, obj) => {
+                obj.native.webInstance = '';
+                obj.native.outputs.push({
+                    name: 'satellites',
+                    type: 'assistant',
+                    assistantDevice: 'assistant.0',
+                    enabled: true,
+                    playAll: true,
+                });
+                objects.setObject(obj._id, obj, () =>
+                    states.setState(`system.adapter.${adapterShortName}.0.alive`, { val: false, ack: true }, () =>
+                        setTimeout(() => {
+                            setup.startAdapter(objects, states);
+                            check(0);
+                        }, 1000),
+                    ),
+                );
+            }),
+        );
+    });
+
     /*
     PUT YOUR OWN TESTS HERE USING
     it('Testname', function ( done) {
