@@ -249,6 +249,9 @@ Changed type of top-level object to "meta" in order to comply with js-controller
 
 ### 0.0.1 (2015-02-06)
 * (bluefox) initial commit
+## 5.7.1 (2026-11-21)
+- (@GermanBluefox) Corrected sonos browsing
+
 ## 5.7.0 (2026-11-19)
 - (@GermanBluefox) Added the message "help": a description of all messages for AI agents (e.g. pi-agent), and common.supportedMessages.help
 

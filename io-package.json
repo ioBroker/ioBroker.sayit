@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "sayit",
-    "version": "5.10.1",
+    "version": "5.10.2",
     "news": {
+      "5.10.2": {
+        "en": "Fixed: outputs that need the web server (e.g. Assistant satellites) failed if no web instance was selected; the test button now reports what is missing\nPackages were updated",
+        "de": "Behoben: Ausgaben, die den Webserver brauchen (z. B. Satelliten von Assistant), schlugen fehl, wenn keine Web-Instanz ausgewählt war; der Test-Button meldet jetzt, was fehlt\nPakete wurden aktualisiert",
+        "ru": "Исправлено: выходы, которым нужен веб-сервер (например, спутники Assistant), завершались ошибкой, если экземпляр web не был выбран; кнопка проверки теперь сообщает, чего не хватает\nПакеты обновлены",
+        "pt": "Corrigido: as saídas que precisam do servidor web (p. ex. satélites do Assistant) falhavam se nenhuma instância web estivesse selecionada; o botão de teste agora informa o que falta\nPacotes atualizados",
+        "nl": "Opgelost: uitgangen die de webserver nodig hebben (bijv. satellieten van Assistant) mislukten als er geen web-instantie was geselecteerd; de testknop meldt nu wat er ontbreekt\nPakketten zijn bijgewerkt",
+        "fr": "Corrigé : les sorties qui ont besoin du serveur web (p. ex. les satellites d'Assistant) échouaient si aucune instance web n'était sélectionnée ; le bouton de test indique maintenant ce qui manque\nLes paquets ont été mis à jour",
+        "it": "Risolto: le uscite che richiedono il server web (ad es. i satelliti di Assistant) non funzionavano se non era selezionata alcuna istanza web; il pulsante di test ora indica cosa manca\nPacchetti aggiornati",
+        "es": "Corregido: las salidas que necesitan el servidor web (p. ej. los satélites de Assistant) fallaban si no se había seleccionado ninguna instancia web; el botón de prueba ahora indica lo que falta\nPaquetes actualizados",
+        "pl": "Naprawiono: wyjścia wymagające serwera WWW (np. satelity Assistant) nie działały, jeśli nie wybrano instancji web; przycisk testu informuje teraz, czego brakuje\nZaktualizowano pakiety",
+        "uk": "Виправлено: виходи, яким потрібен веб-сервер (наприклад, супутники Assistant), завершувалися помилкою, якщо екземпляр web не було вибрано; кнопка перевірки тепер повідомляє, чого бракує\nПакети оновлено",
+        "zh-cn": "已修复：未选择 web 实例时，需要 Web 服务器的输出（例如 Assistant 卫星）会失败；测试按钮现在会提示缺少什么\n软件包已更新"
+      },
       "5.10.1": {
         "en": "Texts written to `tts.text`, `tts.cachetext` and `outputs.<name>.text` are confirmed with ack",
         "de": "Texte in `tts.text`, `tts.cachetext` und `outputs. <name>.text sind mit Ack bestätigt",
@@ -80,19 +93,6 @@
         "pl": "Dodano komunikat „help”: opis wszystkich wiadomości dla agentów AI (np. pi-agent) oraz common.supportedMessages.help",
         "uk": "Додано повідомлення «help»: опис всіх повідомлень для агентів AI (наприклад, pi-agent) та common.supportedMessages.help",
         "zh-cn": "添加了 “帮助” 消息：对 AI 代理（例如 pi-agent）的所有消息的描述，以及 common.supportedMessages.Help"
-      },
-      "5.6.1": {
-        "en": "Fixed: WiiM streamers use the state play_URL, as they do not support playPromptUrl (#537)",
-        "de": "Behoben: WiIM-Streamer nutzen Play_URL, da sie PlayPromptURL nicht unterstützen (#537)",
-        "ru": "Исправлено: стримеры WiIM используют состояние play_URL, так как они не поддерживают playPromptURL (#537)",
-        "pt": "Corrigido: os streamers WiiM usam o estado Play_URL, pois não suportam (#537)",
-        "nl": "Opgelost: WiIM-streamers gebruiken de status play_URL, omdat ze geen ondersteuning bieden voor PlayPromptURL (#537)",
-        "fr": "Corrigé : les streamers WiiM utilisent l'état Play_URL, qui n'accepte pas PlayPromptURL (#537)",
-        "it": "Risolto: gli streamer WiIM usano lo stato Play_URL, non PlayPromptURL (#537)",
-        "es": "Corregido: Los streamers de WiiM usan el estado Play_URL, ya que no admiten PlayPromptURL (#537)",
-        "pl": "Naprawiono: Streamery WiiM używają stanu Play_url, ponieważ nie obsługują PlayPromptURL (#537)",
-        "uk": "Виправлено: WiIM стримери використовують стан Play_URL, оскільки вони не підтримують PlayPromptUrl (#537)",
-        "zh-cn": "修复：WiiM 主播使用状态 play_URL，因为他们不支持 PlayPrompTurl (#537)"
       }
     },
     "titleLang": {
